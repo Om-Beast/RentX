@@ -1,101 +1,241 @@
-﻿# RentX System Design
+# RentX — System Design
 
-## Architecture Overview
+## Overview
 
-`
-Browser (Vercel CDN)
-    |  HTTPS + Bearer JWT
-    v
-Express API (Render)
-    |
-    +-- /api/auth          JWT auth, bcrypt passwords
-    +-- /api/vehicles      CRUD + Cloudinary image upload
-    +-- /api/bookings      Booking engine (MongoDB transactions)
-    +-- /api/payments      Razorpay + HMAC + idempotency
-    +-- /api/admin         Admin RBAC (router.use protect+authorize)
-    +-- /api/ai            Bounded AI (NL search, listing assistant)
-    +-- /api/dashboard     Owner analytics (aggregation pipelines)
-    +-- /api/reviews       Post-rental reviews (unique per booking)
-    +-- /api/notifications Persistent in-app notifications
-    |
-    +-- MongoDB Atlas (replica set)
-    +-- Cloudinary (image CDN)
-    +-- Razorpay (payment gateway)
-    +-- Google Gemini (AI provider)
-`
+RentX is a full-stack vehicle rental marketplace built for India's peer-to-peer rental market. It connects vehicle owners (Fleet Owners) with renters (Customers) through a secure, payment-integrated web platform.
 
-## Booking State Machine
+**Stack:** React + Vite · Node.js + Express 5 · MongoDB Atlas · Razorpay · Google Gemini AI · Cloudinary · Vercel + Render
 
-`
-PENDING_PAYMENT -> PAYMENT_PENDING -> CONFIRMED -> ACTIVE -> COMPLETED
-                                   -> REJECTED
-PENDING_PAYMENT -> EXPIRED (after 30 min hold, via background job)
-PENDING_PAYMENT -> CANCELLED (customer cancels before payment)
-CONFIRMED      -> CANCELLED (customer cancels, refund tiers apply)
-CONFIRMED      -> PAYMENT_FAILED
-CONFIRMED      -> REFUND_PENDING -> REFUNDED
-`
+---
 
-## Concurrency Design
+## Architecture Diagram
 
-Problem: TOCTOU race between overlap check and insert.
-Solution: MongoDB transaction wraps both operations.
+```
+┌──────────────────────────────────────────────────────────────────┐
+│                          BROWSER (React)                         │
+│  Vite SPA · Tailwind CSS · Lucide Icons · react-router-dom v7   │
+│                                                                  │
+│  ┌─────────────┐  ┌──────────────┐  ┌────────────────────────┐ │
+│  │  AuthContext │  │ vehicleService│  │  payment.api / hooks  │ │
+│  │  api (axios) │  │  (axios)     │  │  useCheckoutFlow      │ │
+│  └──────┬──────┘  └──────┬───────┘  └──────────┬─────────────┘ │
+│         │  baseURL=""    │  relative /api/*      │               │
+└─────────┼────────────────┼───────────────────────┼───────────────┘
+          │                │                       │
+          ▼ HTTPS          ▼                       ▼
+┌──────────────────────────────────────────────────────────────────┐
+│                     VERCEL (CDN + Edge)                          │
+│  Static SPA bundle · vercel.json rewrites /api/:path* → Render  │
+└──────────────────────────────────────────────────────────────────┘
+          │
+          ▼ Proxy /api/*
+┌──────────────────────────────────────────────────────────────────┐
+│              RENDER (Node.js Backend — Free Tier)                │
+│                                                                  │
+│  Express 5  ·  ESM  ·  trust proxy 1                            │
+│  CORS: localhost + rent-x-sd4b.vercel.app                        │
+│  Rate limiting: express-rate-limit (per-route limits)            │
+│                                                                  │
+│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌────────────────┐  │
+│  │  /auth   │  │/vehicles │  │/bookings │  │  /payments     │  │
+│  └──────────┘  └──────────┘  └──────────┘  └────────────────┘  │
+│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌────────────────┐  │
+│  │   /ai    │  │ /reviews │  │  /admin  │  │/notifications  │  │
+│  └──────────┘  └──────────┘  └──────────┘  └────────────────┘  │
+│                                                                  │
+│  JWT Auth Middleware · Error Handler · Structured Logging        │
+└─────────────────────────────┬────────────────────────────────────┘
+                              │
+          ┌───────────────────┼───────────────────┐
+          ▼                   ▼                   ▼
+┌──────────────────┐  ┌──────────────┐  ┌───────────────────┐
+│  MongoDB Atlas   │  │   Razorpay   │  │    Cloudinary     │
+│  (Replica Set)   │  │  (Payments)  │  │ (Vehicle Images)  │
+│  Transactions ✓  │  │  Webhooks    │  │  Upload Stream    │
+└──────────────────┘  └──────────────┘  └───────────────────┘
+          │
+          ▼
+┌──────────────────┐
+│  Google Gemini   │
+│  gemini-2.5-flash│
+│  AI Discovery    │
+│  Trip Planner    │
+│  Descriptions    │
+└──────────────────┘
+```
 
-Two concurrent requests:
-- Session A: startTransaction -> findOne(overlap) -> none -> create -> commit
-- Session B: startTransaction -> findOne(overlap) -> finds A's record -> throw ConflictError -> abort
+---
 
-Result: exactly one booking created, one 409 returned.
+## Key Data Models
 
-## Payment Idempotency
+### User
+```
+role: CUSTOMER | FLEET_OWNER | ADMIN
+trustScore: 0–1000 (default 500)
+isVerified: boolean
+```
 
-idempotencyKey = SHA256(userId + bookingId + timestamp-truncated-to-minute)
-Stored in Payment.idempotencyKey (unique sparse index).
-On retry: if key exists, return stored response instead of re-processing.
+### Vehicle
+```
+owner: ref User
+type: car | bike | scooter | suv | sedan | hatchback | luxury | ev | other
+pricePerDay: Number  ← canonical price field (NOT rentPerDay)
+images: [String]     ← Cloudinary URLs
+listingStatus: active | inactive | suspended
+isAvailable: boolean
+demoKey: String      ← for idempotent seed migrations
+Indexes: (owner), (type, city, listingStatus, isAvailable)
+```
 
-## Trust Engine Algorithm
+### Booking
+```
+user: ref User       ← the renter
+vehicle: ref Vehicle
+pickupDate / returnDate: Date
+status: pending_payment | payment_held | confirmed | active |
+        completed | cancelled | pending_cancel | cancel_approved |
+        no_show | disputed
+totalAmount: Number  ← canonical field (NOT totalPrice)
+ACTIVE_BOOKING_STATUSES exported for overlap checks
+```
 
-`
-score = clamp(currentScore + delta, 0, 1000)
+### Payment
+```
+booking: ref Booking
+razorpayOrderId: String
+razorpayPaymentId: String
+idempotencyKey: String (unique sparse)  ← prevents duplicate orders
+status: created | captured | refunded | failed
+```
 
-Positive signals:
-  RENTAL_COMPLETED        +50
-  REVIEW_RECEIVED         +10
-  LONG_TENURE             +5/month
+---
 
-Negative signals:
-  BOOKING_CANCELLED      -20
-  PAYMENT_FAILED         -40
-  LISTING_DEACTIVATED    -30
-`
+## Critical Engineering Decisions
 
-All events stored in TrustHistory with reason codes for auditability.
+### 1. Atomic Booking with MongoDB Transactions
 
-## AI Boundary Contract
+**Problem:** Two concurrent booking requests for the same vehicle and overlapping dates would both pass a naive "check availability" query, resulting in a double-booking.
 
-Natural language search:
-  Input:  "automatic EV under 2500/day near Delhi"
-  AI out: { type:"ev", transmission:"automatic", maxPrice:2500, city:"Delhi" }
-  Action: real MongoDB query with extracted filters
-  
-  AI cannot invent vehicles. AI cannot approve bookings. AI cannot set prices.
+**Solution:** MongoDB replica set transaction wraps the overlap check + insert atomically.
 
-Listing assistant:
-  Input:  vehicle specs object
-  AI out: marketing description text
-  Action: stored as draft, owner must approve before listing goes live
+```js
+// booking.service.js
+const session = await mongoose.startSession();
+session.startTransaction();
 
-Recommendation explanation:
-  Input:  trip parameters + vehicle list (deterministically selected by backend)
-  AI out: human-readable explanation per vehicle
-  Fallback: generic description if AI fails
+// Read: Does any ACTIVE booking overlap this date range?
+const conflict = await Booking.findOne({
+  vehicle: vehicleId,
+  status: { $in: ACTIVE_BOOKING_STATUSES },
+  pickupDate: { $lt: end },
+  returnDate: { $gt: start },
+}).session(session);
 
-## Database Schema Summary
+if (conflict) throw new ConflictError("Dates unavailable");
 
-User: name, email, password(bcrypt), role, trustScore(0-1000), isSuspended, isVerified
-Vehicle: owner, name, brand, model, year, type, pricePerDay, city, images[], listingStatus, rating, reviewCount
-Booking: user, vehicle, startDate, endDate, bookingStatus, totalAmount, paymentStatus, expiresAt, timeline[]
-Payment: booking, user, razorpayOrderId, razorpayPaymentId, amount, status, idempotencyKey
-Review: booking, reviewer, vehicle, rating, comment (unique per booking)
-Notification: user, type, message, isRead, relatedBooking
-TrustHistory: user, event, delta, score, reason
+// Write: Insert new booking — atomic with the read above
+const booking = new Booking({ ... });
+await booking.save({ session });
+
+await session.commitTransaction();
+```
+
+**Interview answer:** "The check-then-insert pattern has a race condition. We fix it with a MongoDB session transaction — both the overlap query and the insert run in the same session, so two concurrent writes serialize. MongoDB Atlas runs as a replica set, so transactions are available by default."
+
+### 2. Server-Authoritative Pricing
+
+The frontend **never** sends a payment amount. The backend always recomputes from first principles:
+
+```
+baseAmount = pricePerDay × rentalDays
+gstAmount  = baseAmount × 0.18
+platformFee = ₹99 (flat)
+deposit     = securityDeposit ?? ₹1000
+totalAmount = baseAmount + gstAmount + platformFee + deposit
+```
+
+The Razorpay order is created with this server-computed amount. If the frontend tries to pass a modified amount, it's ignored.
+
+### 3. Payment Idempotency
+
+`Payment.idempotencyKey` has a unique sparse index. If a client retries the same `x-idempotency-key`, the service returns the existing order instead of creating a new Razorpay order. This prevents duplicate charges on network retries.
+
+### 4. AI Security — Untrusted Model Output
+
+All Gemini output is treated as **untrusted user input**:
+
+- **City strings** are escaped for regex metacharacters (`escapeRegex()`) before use in MongoDB `$regex` — prevents ReDoS.
+- **Type/transmission/fuelType** are validated against known enum sets — prevents operator injection.
+- **maxPrice/seats** are validated as positive finite numbers within bounds.
+- **Trip Planner vehicleId** is validated against the real DB list before use — prevents hallucinated IDs from reaching the database.
+- **Rental cost** is always computed server-side from `pricePerDay × days` — AI's cost estimates are displayed as informational estimates only.
+
+See [AI_DESIGN.md](./AI_DESIGN.md) for full details.
+
+### 5. Trust Score System
+
+Each account has a `trustScore` (0–1000, default 500). Events that increase/decrease it:
+
+| Event | Delta |
+|-------|-------|
+| Booking completed on time | +20 |
+| Cancellation (renter) | −15 |
+| No-show | −50 |
+| Positive review received | +10 |
+| Payment dispute | −30 |
+
+Score is clamped to [0, 1000] — never overflows. See `trust.service.js`.
+
+### 6. Vercel Proxy Pattern
+
+The frontend uses **empty `baseURL`** (relative paths like `/api/...`). Vercel's `vercel.json` rewrites `/api/:path*` → the Render backend. In development, Vite's proxy does the same.
+
+```json
+// frontend/vercel.json
+{ "rewrites": [{ "source": "/api/:path*", "destination": "https://rentx-1-ltjq.onrender.com/api/:path*" }] }
+```
+
+This means no `VITE_API_URL` env var is needed in Vercel dashboard. CORS is handled by Express against the Vercel origin.
+
+---
+
+## Rate Limiting
+
+| Endpoint group | Limit |
+|---------------|-------|
+| All `/api/*` | 200 req / 15 min per IP |
+| Auth (`/login`, `/register`) | 20 req / 15 min per IP |
+| AI endpoints | 30 req / 15 min per IP |
+| Payments | 50 req / 15 min per IP |
+
+Test environment bypasses all limits (`isTest` check in middleware).
+
+---
+
+## Image Upload
+
+Cloudinary images are uploaded via `upload_stream()` (multer memory storage → stream to Cloudinary). Images are scoped to `rentx/vehicles/<vehicleId>/` folder. A custom `CloudinaryStreamStorage` class replaces the removed `multer-storage-cloudinary` package (which conflicted with cloudinary@2).
+
+---
+
+## Deployment
+
+| Service | Provider | URL |
+|---------|----------|-----|
+| Frontend | Vercel | https://rent-x-sd4b.vercel.app |
+| Backend | Render (free) | https://rentx-1-ltjq.onrender.com |
+| Database | MongoDB Atlas | Shared cluster (M0) |
+| Images | Cloudinary | Free tier |
+| Payments | Razorpay | Test mode |
+| AI | Google Gemini | gemini-2.5-flash |
+
+## CI/CD
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on every push/PR to `main`:
+
+```
+backend: npm ci → npm test (76 tests) → npm audit --audit-level=high
+frontend: npm ci → npm run build
+```
+
+Both jobs run in parallel on `ubuntu-latest` with Node.js 20.
