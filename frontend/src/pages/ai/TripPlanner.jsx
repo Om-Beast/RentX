@@ -1,317 +1,418 @@
-import React, { useState } from 'react';
-import { api } from '../../context/AuthContext';
-import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  Sparkles, MapPin, Calendar, IndianRupee, Users, 
-  Compass, Car, Loader2, CheckCircle2, XCircle, 
-  Map, Lightbulb, Fuel
-} from 'lucide-react';
-const TripPlanner = () => {
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { api } from "../../context/AuthContext";
+import {
+  Sparkles, MapPin, Calendar, IndianRupee, Users,
+  Car, Loader2, CheckCircle2, XCircle,
+  Map, Lightbulb, Fuel, ChevronRight,
+} from "lucide-react";
+
+const PURPOSES = ["Leisure", "Business", "Family", "Adventure", "Road Trip"];
+
+function InputField({ label, id, icon: Icon, ...props }) {
+  return (
+    <div>
+      <label htmlFor={id} className="block text-xs font-medium text-slate-400 mb-1.5">
+        {label}
+      </label>
+      <div className="relative">
+        {Icon && (
+          <Icon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none" aria-hidden="true" />
+        )}
+        <input
+          id={id}
+          className={`w-full ${Icon ? "pl-9" : "pl-3"} pr-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-colors`}
+          {...props}
+        />
+      </div>
+    </div>
+  );
+}
+
+export default function TripPlanner() {
   const [formData, setFormData] = useState({
-    source: '',
-    destination: '',
-    days: '',
-    budget: '',
-    passengers: '',
-    purpose: 'Leisure'
+    source: "",
+    destination: "",
+    days: "",
+    budget: "",
+    passengers: "1",
+    purpose: "Leisure",
   });
-  
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [result, setResult] = useState(null);
-  const handleInputChange = (e) => {
+
+  const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
-  const handleGenerate = async (e) => {
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    const { source, destination, days, passengers, budget, purpose } = formData;
+
+    // Client-side validation
+    if (!source.trim() || !destination.trim()) {
+      setError("Source and destination are required.");
+      return;
+    }
+    const numDays = parseInt(days, 10);
+    const numPassengers = parseInt(passengers, 10);
+    if (!numDays || numDays < 1 || numDays > 30) {
+      setError("Duration must be between 1 and 30 days.");
+      return;
+    }
+    if (!numPassengers || numPassengers < 1 || numPassengers > 20) {
+      setError("Passengers must be between 1 and 20.");
+      return;
+    }
+
     setLoading(true);
     setError(null);
     setResult(null);
+
     try {
-      const response = await axios.post('${import.meta.env.VITE_API_URL}/api/ai/trip-planner', {
-        ...formData,
-        days: Number(formData.days),
-        budget: Number(formData.budget),
-        passengers: Number(formData.passengers)
-      });
-      
-      // Handle wrapped `{ success: true, data: {} }` or direct response
-      setResult(response.data.data || response.data);
+      const payload = {
+        source: source.trim(),
+        destination: destination.trim(),
+        days: numDays,
+        passengers: numPassengers,
+        purpose,
+      };
+      if (budget && Number(budget) > 0) {
+        payload.budget = Number(budget);
+      }
+
+      const { data } = await api.post("/api/ai/trip-planner", payload);
+      setResult(data);
     } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Failed to generate trip plan.');
+      setError(
+        err.response?.data?.error?.message ||
+        err.response?.data?.message ||
+        "AI Trip Planner temporarily unavailable. Please try again."
+      );
     } finally {
       setLoading(false);
     }
   };
+
   return (
-    <div className="min-h-screen bg-[#F7F7F9] text-gray-900 font-sans pb-24">
-      {/* HERO SECTION */}
-      <div className="relative pt-20 pb-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto text-center">
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-gray-200 shadow-sm mb-6"
-        >
-          <Sparkles className="w-4 h-4 text-purple-500" />
-          <span className="text-sm font-medium tracking-tight">RentX AI Trip Planner</span>
-        </motion.div>
-        
-        <motion.h1 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-          className="text-5xl md:text-6xl font-semibold tracking-tight text-gray-900 mb-6"
-        >
-          Plan your perfect road trip
-        </motion.h1>
-        
-        <motion.p 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          className="text-lg text-gray-500 max-w-2xl mx-auto"
-        >
-          Tell us where you want to go, and our AI will recommend the ideal vehicle, estimate your costs, and generate a day-by-day itinerary.
-        </motion.p>
-      </div>
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          
-          {/* FORM SECTION */}
-          <motion.div 
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.3 }}
-            className="lg:col-span-4"
-          >
-            <div className="bg-white rounded-3xl p-6 md:p-8 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-gray-100 sticky top-8">
-              <form onSubmit={handleGenerate} className="space-y-5">
-                <div className="space-y-4">
-                  {/* Origin */}
-                  <div className="relative">
-                    <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Source</label>
-                    <div className="relative flex items-center">
-                      <MapPin className="absolute left-3 w-5 h-5 text-gray-400" />
-                      <input 
-                        type="text" name="source" required value={formData.source} onChange={handleInputChange}
-                        placeholder="e.g., Mumbai"
-                        className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-black focus:border-transparent outline-none transition-all"
-                      />
-                    </div>
-                  </div>
-                  {/* Destination */}
-                  <div className="relative">
-                    <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Destination</label>
-                    <div className="relative flex items-center">
-                      <Map className="absolute left-3 w-5 h-5 text-gray-400" />
-                      <input 
-                        type="text" name="destination" required value={formData.destination} onChange={handleInputChange}
-                        placeholder="e.g., Goa"
-                        className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-black focus:border-transparent outline-none transition-all"
-                      />
-                    </div>
-                  </div>
-                  {/* Grid for Numbers */}
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Days</label>
-                      <div className="relative flex items-center">
-                        <Calendar className="absolute left-3 w-5 h-5 text-gray-400" />
-                        <input 
-                          type="number" name="days" min="1" required value={formData.days} onChange={handleInputChange}
-                          placeholder="5"
-                          className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-black focus:border-transparent outline-none transition-all"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Budget</label>
-                      <div className="relative flex items-center">
-                        <IndianRupee className="absolute left-3 w-5 h-5 text-gray-400" />
-                        <input 
-                          type="number" name="budget" min="1000" required value={formData.budget} onChange={handleInputChange}
-                          placeholder="25000"
-                          className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-black focus:border-transparent outline-none transition-all"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                  {/* Grid for People & Purpose */}
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">People</label>
-                      <div className="relative flex items-center">
-                        <Users className="absolute left-3 w-5 h-5 text-gray-400" />
-                        <input 
-                          type="number" name="passengers" min="1" required value={formData.passengers} onChange={handleInputChange}
-                          placeholder="4"
-                          className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-black focus:border-transparent outline-none transition-all"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Purpose</label>
-                      <div className="relative flex items-center">
-                        <Compass className="absolute left-3 w-5 h-5 text-gray-400" />
-                        <select 
-                          name="purpose" required value={formData.purpose} onChange={handleInputChange}
-                          className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-black focus:border-transparent outline-none transition-all appearance-none"
-                        >
-                          <option value="Leisure">Leisure</option>
-                          <option value="Business">Business</option>
-                          <option value="Adventure">Adventure</option>
-                          <option value="Family">Family</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
+    <div className="min-h-screen bg-slate-950 text-white pt-20 pb-20 px-4">
+      <div className="max-w-6xl mx-auto">
+
+        {/* Header */}
+        <div className="text-center py-10">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs font-medium mb-4">
+            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+            Powered by Google Gemini
+          </div>
+          <h1 className="text-3xl sm:text-4xl font-bold text-white">AI Trip Planner</h1>
+          <p className="mt-3 text-slate-400 max-w-xl mx-auto text-sm leading-relaxed">
+            Tell us your trip details and we'll recommend a vehicle from our live inventory,
+            build a day-wise itinerary, and estimate your total costs.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
+
+          {/* Form */}
+          <div className="lg:col-span-2">
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+              <h2 className="font-semibold text-white mb-5 flex items-center gap-2">
+                <Map className="w-4 h-4 text-indigo-400" aria-hidden="true" />
+                Trip Details
+              </h2>
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <InputField
+                  label="From (Source)"
+                  id="source"
+                  name="source"
+                  icon={MapPin}
+                  value={formData.source}
+                  onChange={handleChange}
+                  placeholder="e.g. Delhi"
+                  required
+                />
+                <InputField
+                  label="To (Destination)"
+                  id="destination"
+                  name="destination"
+                  icon={MapPin}
+                  value={formData.destination}
+                  onChange={handleChange}
+                  placeholder="e.g. Manali"
+                  required
+                />
+
+                <div className="grid grid-cols-2 gap-3">
+                  <InputField
+                    label="Duration (days)"
+                    id="days"
+                    name="days"
+                    icon={Calendar}
+                    type="number"
+                    min="1"
+                    max="30"
+                    value={formData.days}
+                    onChange={handleChange}
+                    placeholder="e.g. 5"
+                    required
+                  />
+                  <InputField
+                    label="Passengers"
+                    id="passengers"
+                    name="passengers"
+                    icon={Users}
+                    type="number"
+                    min="1"
+                    max="20"
+                    value={formData.passengers}
+                    onChange={handleChange}
+                    placeholder="e.g. 2"
+                    required
+                  />
                 </div>
-                <button 
-                  type="submit" 
+
+                <InputField
+                  label="Budget (₹, optional)"
+                  id="budget"
+                  name="budget"
+                  icon={IndianRupee}
+                  type="number"
+                  min="0"
+                  value={formData.budget}
+                  onChange={handleChange}
+                  placeholder="Total trip budget"
+                />
+
+                <div>
+                  <label htmlFor="purpose" className="block text-xs font-medium text-slate-400 mb-1.5">
+                    Trip Purpose
+                  </label>
+                  <select
+                    id="purpose"
+                    name="purpose"
+                    value={formData.purpose}
+                    onChange={handleChange}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-colors"
+                  >
+                    {PURPOSES.map((p) => (
+                      <option key={p} value={p}>{p}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <button
+                  type="submit"
                   disabled={loading}
-                  className="w-full mt-6 bg-black hover:bg-gray-900 text-white py-3.5 rounded-xl font-medium transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
+                  className="w-full flex items-center justify-center gap-2 py-3 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold rounded-xl transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
                 >
                   {loading ? (
                     <>
-                      <Loader2 className="w-5 h-5 animate-spin" />
-                      <span>Generating Plan...</span>
+                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                      <span>Generating plan…</span>
                     </>
                   ) : (
                     <>
-                      <Sparkles className="w-5 h-5" />
-                      <span>Generate Trip</span>
+                      <Sparkles className="w-4 h-4" aria-hidden="true" />
+                      <span>Generate Trip Plan</span>
                     </>
                   )}
                 </button>
               </form>
-              <AnimatePresence>
-                {error && (
-                  <motion.div 
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: 'auto' }}
-                    exit={{ opacity: 0, height: 0 }}
-                    className="mt-4 p-4 bg-red-50 text-red-600 rounded-xl text-sm flex items-start gap-2"
-                  >
-                    <XCircle className="w-5 h-5 shrink-0" />
-                    <p>{error}</p>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+
+              {error && (
+                <div className="mt-4 p-4 bg-red-500/10 border border-red-500/20 text-red-400 rounded-xl text-sm flex items-start gap-2">
+                  <XCircle className="w-4 h-4 flex-shrink-0 mt-0.5" aria-hidden="true" />
+                  <p>{error}</p>
+                </div>
+              )}
             </div>
-          </motion.div>
-          {/* RESULTS SECTION */}
-          <div className="lg:col-span-8">
-            <AnimatePresence mode="wait">
-              {loading && (
-                <motion.div 
-                  key="loading"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  className="flex flex-col items-center justify-center h-full min-h-[400px] text-gray-400 space-y-4"
-                >
-                  <Loader2 className="w-10 h-10 animate-spin text-gray-300" />
-                  <p className="text-sm font-medium tracking-wide">Crafting your itinerary with AI...</p>
-                </motion.div>
-              )}
-              {!loading && !result && !error && (
-                <motion.div 
-                  key="empty"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  className="flex flex-col items-center justify-center h-full min-h-[400px] text-gray-400 bg-white/50 border border-dashed border-gray-200 rounded-3xl"
-                >
-                  <Map className="w-12 h-12 text-gray-300 mb-4" />
-                  <p className="text-gray-500">Your tailored trip plan will appear here.</p>
-                </motion.div>
-              )}
-              {!loading && result && (
-                <motion.div 
-                  key="result"
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="space-y-6"
-                >
-                  {/* Vehicle & Cost Cards Grid */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {/* Vehicle Card */}
-                    <div className="bg-white p-6 md:p-8 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-gray-100 flex flex-col h-full">
-                      <div className="w-12 h-12 bg-blue-50 rounded-2xl flex items-center justify-center mb-4 text-blue-600">
-                        <Car className="w-6 h-6" />
+          </div>
+
+          {/* Results */}
+          <div className="lg:col-span-3 space-y-5">
+
+            {loading && (
+              <div className="flex flex-col items-center justify-center h-full min-h-[400px] text-slate-500 space-y-4">
+                <Loader2 className="w-10 h-10 animate-spin text-indigo-500" aria-hidden="true" />
+                <p className="text-sm">Crafting your itinerary with AI…</p>
+                <p className="text-xs text-slate-600">Searching live inventory for the best vehicle</p>
+              </div>
+            )}
+
+            {!loading && !result && !error && (
+              <div className="flex flex-col items-center justify-center h-full min-h-[400px] text-slate-600 border border-dashed border-slate-800 rounded-2xl">
+                <Map className="w-12 h-12 mb-4 text-slate-700" aria-hidden="true" />
+                <p className="text-sm text-slate-500">Your tailored trip plan will appear here.</p>
+              </div>
+            )}
+
+            {!loading && result && (
+              <>
+                {/* Vehicle + Cost Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  {/* Recommended Vehicle */}
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+                    <div className="w-10 h-10 rounded-xl bg-indigo-600/15 flex items-center justify-center mb-4">
+                      <Car className="w-5 h-5 text-indigo-400" aria-hidden="true" />
+                    </div>
+                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                      Recommended Vehicle
+                    </p>
+                    <h3 className="text-xl font-bold text-white mb-2">
+                      {result.recommendedVehicle?.vehicleName || "Standard Vehicle"}
+                    </h3>
+                    <p className="text-slate-400 text-sm leading-relaxed">
+                      {result.recommendedVehicle?.reason || "Best match for your trip requirements."}
+                    </p>
+                    {result.recommendedVehicle?.vehicleDetail && (
+                      <div className="mt-4 flex flex-wrap gap-2 text-xs text-slate-500">
+                        <span className="px-2 py-1 rounded-lg bg-slate-800 capitalize">
+                          {result.recommendedVehicle.vehicleDetail.type}
+                        </span>
+                        <span className="px-2 py-1 rounded-lg bg-slate-800">
+                          {result.recommendedVehicle.vehicleDetail.seats} seats
+                        </span>
+                        <span className="px-2 py-1 rounded-lg bg-slate-800 capitalize">
+                          {result.recommendedVehicle.vehicleDetail.fuelType}
+                        </span>
                       </div>
-                      <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Recommended Vehicle</h3>
-                      <h4 className="text-2xl font-semibold text-gray-900 mb-3">{result.recommendedVehicle?.vehicleName || 'Standard SUV'}</h4>
-                      <p className="text-gray-600 text-sm leading-relaxed flex-grow">
-                        {result.recommendedVehicle?.reason || 'Based on your requirements, this vehicle offers the best balance of comfort and efficiency.'}
+                    )}
+                    {result.recommendedVehicle?.vehicleId && (
+                      <Link
+                        to={`/vehicle/${result.recommendedVehicle.vehicleId}`}
+                        className="mt-4 inline-flex items-center gap-1 text-indigo-400 hover:text-indigo-300 text-sm font-medium transition-colors"
+                      >
+                        View Vehicle <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                      </Link>
+                    )}
+                  </div>
+
+                  {/* Cost Breakdown */}
+                  {result.costAnalysis && (
+                    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center mb-4 ${result.costAnalysis.withinBudget ? "bg-emerald-500/15" : "bg-amber-500/15"}`}>
+                        {result.costAnalysis.withinBudget
+                          ? <CheckCircle2 className="w-5 h-5 text-emerald-400" aria-hidden="true" />
+                          : <IndianRupee className="w-5 h-5 text-amber-400" aria-hidden="true" />
+                        }
+                      </div>
+                      <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">
+                        Estimated Cost Breakdown
+                      </p>
+                      <div className="space-y-3 text-sm">
+                        <div className="flex justify-between items-center">
+                          <span className="text-slate-400 flex items-center gap-1.5">
+                            <Car className="w-4 h-4" aria-hidden="true" />
+                            Rental
+                          </span>
+                          <span className="font-medium text-white">
+                            ₹{result.costAnalysis.estimatedRentalCost?.toLocaleString() ?? "—"}
+                          </span>
+                        </div>
+                        <div className="flex justify-between items-center">
+                          <span className="text-slate-400 flex items-center gap-1.5">
+                            <Fuel className="w-4 h-4" aria-hidden="true" />
+                            Fuel (est.)
+                          </span>
+                          <span className="font-medium text-white">
+                            ₹{result.costAnalysis.estimatedFuelCost?.toLocaleString() ?? "—"}
+                          </span>
+                        </div>
+                        <div className="pt-3 border-t border-slate-800 flex justify-between items-center">
+                          <span className="font-semibold text-white">Total Estimate</span>
+                          <span className="text-xl font-bold text-white">
+                            ₹{result.costAnalysis.totalEstimatedCost?.toLocaleString() ?? "—"}
+                          </span>
+                        </div>
+                      </div>
+                      <p className="mt-3 text-xs text-slate-600">
+                        Fuel estimate assumes 15 km/L efficiency, ₹100/L petrol, ~200 km/day.
+                        Actual costs may vary.
                       </p>
                     </div>
-                    {/* Cost Analysis Card */}
-                    <div className="bg-white p-6 md:p-8 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-gray-100 flex flex-col h-full">
-                      <div className={`w-12 h-12 rounded-2xl flex items-center justify-center mb-4 ${result.costAnalysis?.withinBudget ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}>
-                        {result.costAnalysis?.withinBudget ? <CheckCircle2 className="w-6 h-6" /> : <XCircle className="w-6 h-6" />}
-                      </div>
-                      <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Cost Breakdown</h3>
-                      <div className="mt-3 space-y-3 flex-grow">
-                        <div className="flex justify-between items-center text-sm">
-                          <span className="text-gray-500 flex items-center gap-1.5"><Car className="w-4 h-4"/> Rental</span>
-                          <span className="font-medium text-gray-900">₹{result.costAnalysis?.estimatedRentalCost?.toLocaleString() || 0}</span>
-                        </div>
-                        <div className="flex justify-between items-center text-sm">
-                          <span className="text-gray-500 flex items-center gap-1.5"><Fuel className="w-4 h-4"/> Fuel Estimate</span>
-                          <span className="font-medium text-gray-900">₹{result.costAnalysis?.estimatedFuelCost?.toLocaleString() || 0}</span>
-                        </div>
-                        <div className="pt-3 border-t border-gray-100 flex justify-between items-center">
-                          <span className="font-semibold text-gray-900">Total</span>
-                          <span className="text-xl font-bold text-gray-900">₹{result.costAnalysis?.totalEstimatedCost?.toLocaleString() || 0}</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  {/* Itinerary Timeline */}
-                  <div className="bg-white p-6 md:p-8 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-gray-100">
-                    <h3 className="text-xl font-semibold text-gray-900 mb-6">Your Itinerary</h3>
-                    <div className="space-y-8">
-                      {result.tripPlan?.map((day, idx) => (
-                        <div key={idx} className="relative pl-6 border-l-2 border-gray-100 last:border-transparent">
-                          <div className="absolute -left-[9px] top-0 w-4 h-4 rounded-full bg-black border-4 border-white shadow-sm" />
-                          <div className="mb-1 text-xs font-semibold text-gray-500 uppercase tracking-wider">Day {day.day}</div>
-                          <h4 className="text-lg font-semibold text-gray-900 mb-3">{day.title}</h4>
-                          <ul className="space-y-2">
-                            {day.activities?.map((activity, actIdx) => (
-                              <li key={actIdx} className="text-gray-600 text-sm flex items-start gap-2">
-                                <span className="text-gray-300 mt-0.5">•</span>
+                  )}
+                </div>
+
+                {/* Itinerary */}
+                {result.tripPlan?.length > 0 && (
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+                    <h3 className="text-lg font-semibold text-white mb-6">Day-wise Itinerary</h3>
+                    <ol className="space-y-8">
+                      {result.tripPlan.map((day, idx) => (
+                        <li key={idx} className="relative pl-7">
+                          <div className="absolute left-0 top-0.5 w-5 h-5 rounded-full bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center">
+                            <span className="text-indigo-400 text-xs font-bold">{day.day}</span>
+                          </div>
+                          <h4 className="font-semibold text-white mb-2">{day.title}</h4>
+                          <ul className="space-y-1.5">
+                            {day.activities?.map((activity, aIdx) => (
+                              <li key={aIdx} className="flex items-start gap-2 text-sm text-slate-400">
+                                <span className="text-slate-600 mt-0.5">•</span>
                                 <span className="leading-relaxed">{activity}</span>
                               </li>
                             ))}
                           </ul>
-                        </div>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
+
+                {/* Travel Tips */}
+                {result.travelTips?.length > 0 && (
+                  <div className="bg-indigo-950/40 border border-indigo-500/20 rounded-2xl p-6">
+                    <div className="flex items-center gap-2 mb-4">
+                      <Lightbulb className="w-5 h-5 text-indigo-400" aria-hidden="true" />
+                      <h3 className="font-semibold text-white">Pro Tips</h3>
+                    </div>
+                    <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {result.travelTips.map((tip, idx) => (
+                        <li key={idx} className="text-slate-400 text-sm bg-slate-900/60 rounded-xl p-4 leading-relaxed">
+                          {tip}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* Available Vehicles */}
+                {result.vehicles?.length > 0 && (
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+                    <h3 className="font-semibold text-white mb-4">Available Matching Vehicles</h3>
+                    <div className="space-y-3">
+                      {result.vehicles.map((v) => (
+                        <Link
+                          key={v._id}
+                          to={`/vehicle/${v._id}`}
+                          className="flex items-center justify-between p-3 rounded-xl bg-slate-800/60 border border-slate-700 hover:border-indigo-500/50 transition-colors group"
+                        >
+                          <div>
+                            <p className="font-medium text-white text-sm group-hover:text-indigo-300 transition-colors">
+                              {v.brand} {v.name}
+                            </p>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                              {v.city} • {v.seats} seats • {v.fuelType}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-semibold text-white text-sm">₹{v.pricePerDay?.toLocaleString()}/day</p>
+                            <ChevronRight className="w-4 h-4 text-slate-600 ml-auto mt-1 group-hover:text-indigo-400 transition-colors" aria-hidden="true" />
+                          </div>
+                        </Link>
                       ))}
                     </div>
+                    <p className="mt-3 text-xs text-slate-600">
+                      These are real vehicles from our live inventory matching your passenger count and budget.
+                    </p>
                   </div>
-                  {/* Travel Tips */}
-                  {result.travelTips?.length > 0 && (
-                    <div className="bg-gray-900 text-white p-6 md:p-8 rounded-3xl shadow-xl">
-                      <div className="flex items-center gap-3 mb-4">
-                        <Lightbulb className="w-6 h-6 text-yellow-400" />
-                        <h3 className="text-lg font-semibold">Pro Tips for your journey</h3>
-                      </div>
-                      <ul className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {result.travelTips.map((tip, idx) => (
-                          <li key={idx} className="text-gray-300 text-sm bg-white/10 rounded-xl p-4">
-                            {tip}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </motion.div>
-              )}
-            </AnimatePresence>
+                )}
+              </>
+            )}
           </div>
         </div>
       </div>
     </div>
   );
-};
-export default TripPlanner;
+}

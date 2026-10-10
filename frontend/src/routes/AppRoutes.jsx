@@ -16,6 +16,7 @@ import EditVehicle from "../pages/EditVehicle";
 import FleetBookingRequests from "../pages/FleetBookingRequests";
 import AiDiscover from "../pages/AiDiscover";
 import AdminDashboard from "../pages/AdminDashboard";
+import TripPlanner from "../pages/ai/TripPlanner";
 
 /** Requires authentication. Redirects to /login if not logged in. */
 function ProtectedRoute({ children, allowedRoles }) {
@@ -53,6 +54,7 @@ export default function AppRoutes() {
       <Route path="/vehicle/:id" element={<VehicleDetails />} />
       <Route path="/booking-success/:id" element={<BookingSuccess />} />
       <Route path="/ai-discover" element={<AiDiscover />} />
+      <Route path="/trip-planner" element={<TripPlanner />} />
 
       {/* ── Auth pages (guest only) ── */}
       <Route path="/login" element={<GuestRoute><Login /></GuestRoute>} />
@@ -76,7 +78,9 @@ export default function AppRoutes() {
       <Route path="*" element={
         <div className="min-h-screen bg-slate-950 flex items-center justify-center text-center px-4">
           <div>
-            <div className="text-6xl mb-4">🔍</div>
+            <svg className="w-16 h-16 mx-auto mb-4 text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
             <h1 className="text-2xl font-bold text-white mb-2">Page not found</h1>
             <p className="text-slate-500 mb-6">The page you're looking for doesn't exist.</p>
             <a href="/" className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-semibold transition-colors">

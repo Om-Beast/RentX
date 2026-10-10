@@ -53,13 +53,24 @@ export default function VehicleCard({ vehicle }) {
             src={imageUrl}
             alt={`${brand} ${name}`}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-            onError={(e) => { e.target.onerror = null; e.target.src = "/placeholder-car.png"; }}
+            loading="lazy"
+            onError={(e) => {
+              e.target.onerror = null;
+              e.target.style.display = "none";
+              e.target.nextSibling.style.display = "flex";
+            }}
           />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-5xl opacity-30">
-            🚗
-          </div>
-        )}
+        ) : null}
+        {/* Inline SVG fallback — always rendered, hidden when image loads */}
+        <div
+          className="w-full h-full flex items-center justify-center bg-slate-700"
+          style={{ display: imageUrl ? "none" : "flex" }}
+          aria-hidden="true"
+        >
+          <svg className="w-16 h-16 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M8 17h8M8 17l-2-6h12l-2 6M8 17H5l-1-3h16l-1 3h-3M7 11l1-5h8l1 5" />
+          </svg>
+        </div>
 
         {/* Type badge */}
         <div className={`absolute top-3 left-3 px-2 py-0.5 rounded-full text-xs font-semibold border capitalize ${typeColor}`}>

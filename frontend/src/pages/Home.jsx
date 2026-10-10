@@ -1,42 +1,79 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { api } from "../context/AuthContext";
 import VehicleCard from "../components/VehicleCard";
+import {
+  Search, Car, Bike, ShieldCheck, Lock, BadgeIndianRupee,
+  Star, ChevronRight, Zap, Map, ArrowRight,
+} from "lucide-react";
 
+// ─── Vehicle type icons using SVG-based Lucide ────────────────────────────────
 const VEHICLE_TYPES = [
-  { value: "all", label: "All Types", emoji: "🚗" },
-  { value: "car", label: "Car", emoji: "🚗" },
-  { value: "bike", label: "Bike", emoji: "🏍️" },
-  { value: "scooter", label: "Scooter", emoji: "🛵" },
-  { value: "suv", label: "SUV", emoji: "🚙" },
-  { value: "sedan", label: "Sedan", emoji: "🚘" },
-  { value: "hatchback", label: "Hatchback", emoji: "🚖" },
-  { value: "luxury", label: "Luxury", emoji: "💎" },
-  { value: "ev", label: "Electric", emoji: "⚡" },
+  { value: "all",      label: "All",      Icon: Car },
+  { value: "car",      label: "Car",      Icon: Car },
+  { value: "bike",     label: "Bike",     Icon: Bike },
+  { value: "scooter",  label: "Scooter",  Icon: Bike },
+  { value: "suv",      label: "SUV",      Icon: Car },
+  { value: "sedan",    label: "Sedan",    Icon: Car },
+  { value: "hatchback",label: "Hatchback",Icon: Car },
+  { value: "luxury",   label: "Luxury",   Icon: Star },
+  { value: "ev",       label: "Electric", Icon: Zap },
 ];
 
 const HOW_IT_WORKS = [
-  { icon: "🔍", step: "1", title: "Browse & Select", desc: "Search by city, type, and budget. Read reviews and check availability in real time." },
-  { icon: "💳", step: "2", title: "Book & Pay Securely", desc: "Reserve with a transparent price breakdown. Pay securely via Razorpay — no hidden fees." },
-  { icon: "🚗", step: "3", title: "Drive & Enjoy", desc: "Pick up your vehicle at the confirmed location and drive. Return by the agreed time." },
+  {
+    step: "1",
+    Icon: Search,
+    title: "Browse & Select",
+    desc: "Search by city, type, and budget. Check real availability and read verified reviews.",
+  },
+  {
+    step: "2",
+    Icon: BadgeIndianRupee,
+    title: "Book & Pay Securely",
+    desc: "Reserve with a transparent price breakdown — base rent, GST, platform fee, deposit. Pay via Razorpay.",
+  },
+  {
+    step: "3",
+    Icon: Car,
+    title: "Drive & Enjoy",
+    desc: "Pick up your vehicle at the confirmed location. Return by the agreed time and get your deposit back.",
+  },
 ];
 
 const TRUST_POINTS = [
-  { icon: "✅", title: "Verified Owners", desc: "Every fleet owner is identity-verified before listing vehicles." },
-  { icon: "🔒", title: "Secure Payments", desc: "Payments processed via Razorpay with HMAC signature verification." },
-  { icon: "💰", title: "Transparent Pricing", desc: "See the full breakdown: base rent, GST, platform fee, and deposit. No surprises." },
-  { icon: "🛡️", title: "Trust Score", desc: "Our rule-based trust engine rates every renter, ensuring quality across the platform." },
+  {
+    Icon: ShieldCheck,
+    title: "Verified Owners",
+    desc: "Every fleet owner completes registration before listing. Bookings create a verifiable rental agreement.",
+  },
+  {
+    Icon: Lock,
+    title: "Secure Payments",
+    desc: "Payments processed via Razorpay with HMAC-SHA256 signature verification on every transaction.",
+  },
+  {
+    Icon: BadgeIndianRupee,
+    title: "Transparent Pricing",
+    desc: "See the full breakdown before you pay — base rent, GST, platform fee, and security deposit. No surprises.",
+  },
+  {
+    Icon: Star,
+    title: "Trust Score System",
+    desc: "Our rule-based trust engine evaluates every account. Higher trust unlocks better vehicles and faster approval.",
+  },
 ];
 
-function CategoryCard({ emoji, label, value }) {
+function CategoryCard({ label, value, Icon }) {
   const navigate = useNavigate();
   return (
     <button
       onClick={() => navigate(`/vehicles?type=${value}`)}
-      className="flex flex-col items-center gap-2 p-4 rounded-xl bg-slate-800 border border-slate-700 hover:border-indigo-500 hover:bg-slate-700 transition-all group"
+      className="flex flex-col items-center gap-2 p-4 rounded-xl bg-slate-800/60 border border-slate-700 hover:border-indigo-500/60 hover:bg-slate-800 transition-all group focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+      aria-label={`Browse ${label} vehicles`}
     >
-      <span className="text-3xl group-hover:scale-110 transition-transform">{emoji}</span>
-      <span className="text-xs font-medium text-slate-300 group-hover:text-white">{label}</span>
+      <Icon className="w-6 h-6 text-slate-400 group-hover:text-indigo-400 transition-colors" />
+      <span className="text-xs font-medium text-slate-400 group-hover:text-white transition-colors">{label}</span>
     </button>
   );
 }
@@ -71,7 +108,7 @@ export default function Home() {
   const handleHeroSearch = (e) => {
     e.preventDefault();
     const params = new URLSearchParams();
-    if (heroCity) params.set("city", heroCity);
+    if (heroCity.trim()) params.set("city", heroCity.trim());
     if (heroType !== "all") params.set("type", heroType);
     navigate(`/vehicles?${params.toString()}`);
   };
@@ -79,22 +116,26 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-slate-950 text-white">
 
-      {/* ── HERO ─────────────────────────────────────────────── */}
-      <section className="relative overflow-hidden pt-28 pb-20 px-4">
-        {/* Subtle background glow */}
-        <div className="pointer-events-none absolute inset-0">
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[700px] h-[400px] bg-indigo-600/15 rounded-full blur-[100px]" />
+      {/* ── HERO ──────────────────────────────────────────────────── */}
+      <section className="relative overflow-hidden pt-28 pb-24 px-4">
+        {/* Ambient glow — decorative only, no animation to respect reduced-motion */}
+        <div
+          className="pointer-events-none absolute inset-0"
+          aria-hidden="true"
+        >
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[700px] h-[420px] bg-indigo-600/12 rounded-full blur-[120px]" />
         </div>
 
         <div className="relative max-w-4xl mx-auto text-center">
+          {/* Live badge */}
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs font-medium mb-6">
-            <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-pulse" />
-            India's smarter way to rent wheels
+            <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-pulse" aria-hidden="true" />
+            India's smarter vehicle rental marketplace
           </div>
 
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-tight">
             Find Your Perfect{" "}
-            <span className="bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-indigo-400 to-violet-400 bg-clip-text text-transparent">
               Ride
             </span>
           </h1>
@@ -103,42 +144,73 @@ export default function Home() {
             Transparent pricing. Secure payments. Zero hidden fees.
           </p>
 
-          {/* Hero Search */}
+          {/* Hero search */}
           <form
             onSubmit={handleHeroSearch}
             className="mt-8 flex flex-col sm:flex-row gap-3 max-w-2xl mx-auto"
+            role="search"
           >
-            <input
-              type="text"
-              value={heroCity}
-              onChange={(e) => setHeroCity(e.target.value)}
-              placeholder="Enter your city (e.g. Delhi, Mumbai)"
-              className="flex-1 px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
-            />
+            <label className="sr-only" htmlFor="hero-city">City</label>
+            <div className="relative flex-1">
+              <Map className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none" />
+              <input
+                id="hero-city"
+                type="text"
+                value={heroCity}
+                onChange={(e) => setHeroCity(e.target.value)}
+                placeholder="City — e.g. Delhi, Mumbai"
+                className="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
+              />
+            </div>
+
+            <label className="sr-only" htmlFor="hero-type">Vehicle type</label>
             <select
+              id="hero-type"
               value={heroType}
               onChange={(e) => setHeroType(e.target.value)}
               className="px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
             >
               {VEHICLE_TYPES.map((t) => (
-                <option key={t.value} value={t.value}>{t.emoji} {t.label}</option>
+                <option key={t.value} value={t.value}>{t.label}</option>
               ))}
             </select>
+
             <button
               type="submit"
-              className="px-6 py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-xl transition-colors whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-xl transition-colors whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
             >
-              Find Vehicles →
+              <Search className="w-4 h-4" aria-hidden="true" />
+              Search
             </button>
           </form>
+
+          {/* Quick links */}
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-4 text-sm">
+            <Link
+              to="/ai-discover"
+              className="inline-flex items-center gap-1.5 text-indigo-400 hover:text-indigo-300 transition-colors font-medium"
+            >
+              <Zap className="w-3.5 h-3.5" aria-hidden="true" />
+              Try AI Search
+            </Link>
+            <Link
+              to="/trip-planner"
+              className="inline-flex items-center gap-1.5 text-slate-400 hover:text-slate-300 transition-colors"
+            >
+              <Map className="w-3.5 h-3.5" aria-hidden="true" />
+              Trip Planner
+            </Link>
+          </div>
         </div>
       </section>
 
-      {/* ── CATEGORY GRID ────────────────────────────────────── */}
-      <section className="py-12 px-4">
+      {/* ── CATEGORY GRID ─────────────────────────────────────────── */}
+      <section className="py-10 px-4" aria-labelledby="categories-heading">
         <div className="max-w-5xl mx-auto">
-          <h2 className="text-xl font-semibold text-slate-200 mb-6 text-center">Browse by Category</h2>
-          <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-9 gap-3">
+          <h2 id="categories-heading" className="text-lg font-semibold text-slate-300 mb-5 text-center">
+            Browse by Category
+          </h2>
+          <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-8 gap-3">
             {VEHICLE_TYPES.filter((t) => t.value !== "all").map((type) => (
               <CategoryCard key={type.value} {...type} />
             ))}
@@ -146,13 +218,21 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ── FEATURED VEHICLES ────────────────────────────────── */}
-      <section className="py-12 px-4">
+      {/* ── FEATURED VEHICLES ─────────────────────────────────────── */}
+      <section className="py-12 px-4" aria-labelledby="featured-heading">
         <div className="max-w-7xl mx-auto">
           <div className="flex items-center justify-between mb-6">
-            <h2 className="text-xl font-semibold text-slate-200">Top Rated Vehicles</h2>
-            <Link to="/vehicles" className="text-sm text-indigo-400 hover:text-indigo-300 font-medium transition-colors">
-              View All →
+            <div>
+              <h2 id="featured-heading" className="text-xl font-semibold text-white">
+                Top Rated Vehicles
+              </h2>
+              <p className="text-sm text-slate-500 mt-0.5">Highest-rated listings from our live inventory</p>
+            </div>
+            <Link
+              to="/vehicles"
+              className="inline-flex items-center gap-1 text-sm text-indigo-400 hover:text-indigo-300 font-medium transition-colors"
+            >
+              View All <ChevronRight className="w-4 h-4" aria-hidden="true" />
             </Link>
           </div>
 
@@ -165,20 +245,26 @@ export default function Home() {
               {featuredVehicles.map((v) => <VehicleCard key={v._id} vehicle={v} />)}
             </div>
           ) : (
-            <p className="text-center text-slate-500 py-12">No vehicles found. Be the first to list one!</p>
+            <div className="text-center py-16 text-slate-500">
+              <Car className="w-12 h-12 mx-auto mb-4 opacity-20" aria-hidden="true" />
+              <p>No vehicles found. Be the first to list one!</p>
+            </div>
           )}
         </div>
       </section>
 
-      {/* ── HOW IT WORKS ─────────────────────────────────────── */}
-      <section className="py-14 px-4 bg-slate-900/40">
+      {/* ── HOW IT WORKS ─────────────────────────────────────────── */}
+      <section className="py-16 px-4 bg-slate-900/40" aria-labelledby="how-it-works-heading">
         <div className="max-w-4xl mx-auto">
-          <h2 className="text-2xl font-bold text-center text-white mb-10">How RentX Works</h2>
+          <h2 id="how-it-works-heading" className="text-2xl font-bold text-center text-white mb-2">
+            How RentX Works
+          </h2>
+          <p className="text-center text-slate-500 text-sm mb-10">Simple, secure, transparent — from search to return.</p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {HOW_IT_WORKS.map((item) => (
               <div key={item.step} className="text-center">
-                <div className="mx-auto w-14 h-14 rounded-2xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-2xl mb-4">
-                  {item.icon}
+                <div className="mx-auto w-14 h-14 rounded-2xl bg-indigo-600/15 border border-indigo-500/25 flex items-center justify-center mb-4">
+                  <item.Icon className="w-6 h-6 text-indigo-400" aria-hidden="true" />
                 </div>
                 <div className="text-xs font-bold text-indigo-400 uppercase tracking-widest mb-2">
                   Step {item.step}
@@ -191,57 +277,99 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ── TRUST ────────────────────────────────────────────── */}
-      <section className="py-14 px-4">
-        <div className="max-w-5xl mx-auto">
-          <h2 className="text-2xl font-bold text-center text-white mb-10">Why RentX?</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {TRUST_POINTS.map((point) => (
-              <div key={point.title} className="p-5 rounded-xl bg-slate-800 border border-slate-700">
-                <div className="text-2xl mb-3">{point.icon}</div>
-                <h3 className="font-semibold text-white mb-2 text-sm">{point.title}</h3>
-                <p className="text-xs text-slate-400 leading-relaxed">{point.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── FLEET OWNER CTA ──────────────────────────────────── */}
-      <section className="py-14 px-4">
-        <div className="max-w-3xl mx-auto text-center">
-          <div className="relative p-[1px] rounded-2xl bg-gradient-to-r from-indigo-500/50 via-purple-500/50 to-indigo-500/50">
-            <div className="rounded-[calc(1rem-1px)] bg-slate-900 p-8 sm:p-10">
-              <h2 className="text-2xl font-bold text-white mb-3">Own a Vehicle? Earn with RentX</h2>
-              <p className="text-slate-400 mb-6 text-sm leading-relaxed">
-                List your car, bike, or SUV and start earning. Connect with renters on
-                the RentX marketplace.
-                Full control over availability and pricing.
-              </p>
+      {/* ── AI DISCOVERY CTA ──────────────────────────────────────── */}
+      <section className="py-14 px-4" aria-labelledby="ai-cta-heading">
+        <div className="max-w-3xl mx-auto">
+          <div className="rounded-2xl bg-gradient-to-br from-indigo-950/60 to-slate-900 border border-indigo-500/20 p-8 sm:p-10 text-center">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs font-medium mb-4">
+              Powered by Google Gemini
+            </div>
+            <h2 id="ai-cta-heading" className="text-2xl font-bold text-white mb-3">
+              Search in Plain English
+            </h2>
+            <p className="text-slate-400 text-sm mb-6 max-w-lg mx-auto leading-relaxed">
+              Tell us what you need — <em className="text-slate-300 not-italic">"automatic SUV in Delhi under ₹2500/day"</em> — and our AI extracts the right filters and searches the live inventory for you.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <Link
-                to="/register?role=FLEET_OWNER"
-                className="inline-block px-6 py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-xl transition-colors"
+                to="/ai-discover"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-xl transition-colors"
               >
-                Become a Fleet Owner →
+                <Zap className="w-4 h-4" aria-hidden="true" />
+                Try AI Vehicle Search
+              </Link>
+              <Link
+                to="/trip-planner"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-slate-800 hover:bg-slate-700 text-white font-medium rounded-xl transition-colors border border-slate-700"
+              >
+                <Map className="w-4 h-4" aria-hidden="true" />
+                Plan a Trip
               </Link>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ── FOOTER ───────────────────────────────────────────── */}
-      <footer className="border-t border-slate-800 py-8 px-4">
+      {/* ── TRUST SECTION ────────────────────────────────────────── */}
+      <section className="py-14 px-4" aria-labelledby="trust-heading">
+        <div className="max-w-5xl mx-auto">
+          <h2 id="trust-heading" className="text-2xl font-bold text-center text-white mb-2">Why RentX?</h2>
+          <p className="text-center text-slate-500 text-sm mb-10">Built on real engineering, not marketing copy.</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {TRUST_POINTS.map(({ Icon, title, desc }) => (
+              <div
+                key={title}
+                className="p-5 rounded-xl bg-slate-800/60 border border-slate-700 hover:border-slate-600 transition-colors"
+              >
+                <div className="w-10 h-10 rounded-xl bg-indigo-600/15 flex items-center justify-center mb-3">
+                  <Icon className="w-5 h-5 text-indigo-400" aria-hidden="true" />
+                </div>
+                <h3 className="font-semibold text-white mb-1.5 text-sm">{title}</h3>
+                <p className="text-xs text-slate-400 leading-relaxed">{desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── FLEET OWNER CTA ──────────────────────────────────────── */}
+      <section className="py-14 px-4">
+        <div className="max-w-3xl mx-auto text-center">
+          <div className="relative p-px rounded-2xl bg-gradient-to-r from-indigo-500/40 via-violet-500/40 to-indigo-500/40">
+            <div className="rounded-[calc(1rem-1px)] bg-slate-900 p-8 sm:p-10">
+              <h2 className="text-2xl font-bold text-white mb-3">Own a Vehicle? Earn with RentX</h2>
+              <p className="text-slate-400 mb-6 text-sm leading-relaxed max-w-lg mx-auto">
+                List your car, bike, or SUV on the RentX marketplace.
+                Full control over availability and pricing. Bookings paid directly to you.
+              </p>
+              <Link
+                to="/register?role=FLEET_OWNER"
+                className="inline-flex items-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-xl transition-colors"
+              >
+                Become a Fleet Owner
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── FOOTER ───────────────────────────────────────────────── */}
+      <footer className="border-t border-slate-800 py-8 px-4" role="contentinfo">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <span className="text-xl">🚗</span>
-            <span className="font-bold text-white">Rent<span className="text-indigo-500">X</span></span>
+            <Car className="w-5 h-5 text-indigo-400" aria-hidden="true" />
+            <span className="font-bold text-white">
+              Rent<span className="text-indigo-400">X</span>
+            </span>
           </div>
-          <div className="flex gap-6 text-sm text-slate-500">
+          <nav aria-label="Footer navigation" className="flex gap-6 text-sm text-slate-500">
             <Link to="/vehicles" className="hover:text-slate-300 transition-colors">Browse</Link>
-            <Link to="/ai-discover" className="hover:text-slate-300 transition-colors">AI Discovery</Link>
+            <Link to="/ai-discover" className="hover:text-slate-300 transition-colors">AI Search</Link>
+            <Link to="/trip-planner" className="hover:text-slate-300 transition-colors">Trip Planner</Link>
             <Link to="/register?role=FLEET_OWNER" className="hover:text-slate-300 transition-colors">For Owners</Link>
-          </div>
-          <p className="text-xs text-slate-600">© {new Date().getFullYear()} RentX. Built for scale.</p>
+          </nav>
+          <p className="text-xs text-slate-600">© {new Date().getFullYear()} RentX</p>
         </div>
       </footer>
     </div>

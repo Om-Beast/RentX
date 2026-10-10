@@ -2,18 +2,26 @@ import Vehicle from "../../models/Vehicle.js";
 import geminiService from "./gemini.service.js";
 import logger from "../../utils/logger.js";
 
+/** Escape regex metacharacters to prevent ReDoS via AI-extracted strings */
+function escapeRegex(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Known-safe enums. AI output is UNTRUSTED — only accept values the schema defines. */
+const VALID_TYPES = new Set(["car","bike","scooter","suv","sedan","hatchback","luxury","ev","other"]);
+const VALID_TRANSMISSIONS = new Set(["manual","automatic"]);
+const VALID_FUEL_TYPES = new Set(["petrol","diesel","electric","hybrid"]);
+
 const aiService = {
   /**
    * A. Natural Language Vehicle Discovery
    *
    * Input: "I need an automatic SUV under ₹2500/day in Delhi for 3 days"
    *
-   * The AI extracts STRUCTURED FILTERS from natural language.
-   * The backend then applies those filters via the actual database query.
-   *
-   * AI's role: extract intent
-   * Backend's role: apply real filters and return real results
+   * AI's role: extract structured intent from plain English.
+   * Backend's role: validate every extracted field, then apply real DB filters.
    * AI does NOT decide availability — the database does.
+   * All AI output is UNTRUSTED before use in MongoDB queries.
    */
   async discoverByNaturalLanguage(query) {
     const extractionPrompt = `
@@ -41,14 +49,45 @@ Only extract what is clearly stated. Return null for anything not mentioned.`;
 
     logger.info("AIService", "NL_DISCOVERY_PARSED", { query: query.substring(0, 100), extracted });
 
-    // Build actual MongoDB query from AI-extracted filters
+    // ── Validate and sanitize ALL AI-extracted values before use in MongoDB ──
+    // Never pass raw model output as a MongoDB query value directly.
+    // Each field is checked against a known-safe allowlist or numeric bound.
+
+    const safeType = VALID_TYPES.has(extracted.type) ? extracted.type : null;
+    const safeTransmission = VALID_TRANSMISSIONS.has(extracted.transmission) ? extracted.transmission : null;
+    const safeFuelType = VALID_FUEL_TYPES.has(extracted.fuelType) ? extracted.fuelType : null;
+
+    // maxPrice and seats must be positive finite numbers within realistic bounds
+    const safeMaxPrice = (
+      typeof extracted.maxPrice === "number" &&
+      isFinite(extracted.maxPrice) &&
+      extracted.maxPrice > 0 &&
+      extracted.maxPrice < 1_000_000
+    ) ? Math.floor(extracted.maxPrice) : null;
+
+    const safeSeats = (
+      typeof extracted.seats === "number" &&
+      isFinite(extracted.seats) &&
+      extracted.seats > 0 &&
+      extracted.seats <= 20
+    ) ? Math.floor(extracted.seats) : null;
+
+    // City: escape ALL regex metacharacters and enforce a length bound
+    // This prevents a ReDoS attack where the model returns a pathological regex pattern
+    const safeCity = (
+      typeof extracted.city === "string" &&
+      extracted.city.trim().length > 0 &&
+      extracted.city.trim().length <= 100
+    ) ? escapeRegex(extracted.city.trim()) : null;
+
+    // Build MongoDB query from validated, sanitized filters only
     const filter = { listingStatus: "active", isAvailable: true };
-    if (extracted.type) filter.type = extracted.type;
-    if (extracted.city) filter.city = { $regex: extracted.city, $options: "i" };
-    if (extracted.maxPrice) filter.pricePerDay = { $lte: extracted.maxPrice };
-    if (extracted.transmission) filter.transmission = extracted.transmission;
-    if (extracted.fuelType) filter.fuelType = extracted.fuelType;
-    if (extracted.seats) filter.seats = { $gte: extracted.seats };
+    if (safeType) filter.type = safeType;
+    if (safeCity) filter.city = { $regex: safeCity, $options: "i" };
+    if (safeMaxPrice) filter.pricePerDay = { $lte: safeMaxPrice };
+    if (safeTransmission) filter.transmission = safeTransmission;
+    if (safeFuelType) filter.fuelType = safeFuelType;
+    if (safeSeats) filter.seats = { $gte: safeSeats };
 
     const vehicles = await Vehicle.find(filter)
       .select("name brand model type pricePerDay fuelType transmission seats images city rating reviewCount")
@@ -57,7 +96,7 @@ Only extract what is clearly stated. Return null for anything not mentioned.`;
 
     return {
       understood: extracted.understood,
-      filters: extracted,
+      filters: { type: safeType, city: safeCity, maxPrice: safeMaxPrice, transmission: safeTransmission, fuelType: safeFuelType, seats: safeSeats },
       vehicles,
       count: vehicles.length,
     };
@@ -111,12 +150,20 @@ Return JSON: { "description": "the description text", "highlights": ["up to 3 ke
   async getRecommendations(userPreferences, userId) {
     const { preferredType, preferredCity, maxBudget, preferredTransmission } = userPreferences;
 
-    // Deterministic filter — AI only generates the explanation text
+    // Validate user-provided query params — same security boundaries as AI output
+    const safeType = VALID_TYPES.has(preferredType) ? preferredType : null;
+    const safeTransmission = VALID_TRANSMISSIONS.has(preferredTransmission) ? preferredTransmission : null;
+    const safeBudget = (typeof maxBudget === "number" && isFinite(maxBudget) && maxBudget > 0 && maxBudget < 1_000_000)
+      ? Math.floor(maxBudget) : null;
+    const safeCity = (typeof preferredCity === "string" && preferredCity.trim().length > 0 && preferredCity.trim().length <= 100)
+      ? escapeRegex(preferredCity.trim()) : null;
+
+    // Deterministic filter — AI only generates the explanation text, not the recommendations
     const filter = { listingStatus: "active", isAvailable: true };
-    if (preferredType) filter.type = preferredType;
-    if (preferredCity) filter.city = { $regex: preferredCity, $options: "i" };
-    if (maxBudget) filter.pricePerDay = { $lte: maxBudget };
-    if (preferredTransmission) filter.transmission = preferredTransmission;
+    if (safeType) filter.type = safeType;
+    if (safeCity) filter.city = { $regex: safeCity, $options: "i" };
+    if (safeBudget) filter.pricePerDay = { $lte: safeBudget };
+    if (safeTransmission) filter.transmission = safeTransmission;
 
     const vehicles = await Vehicle.find(filter)
       .sort({ rating: -1 })
@@ -144,6 +191,130 @@ Return JSON: { "explanation": "the explanation text" }`;
     return {
       recommendations: vehicles,
       explanation: explainer.explanation,
+    };
+  },
+
+  /**
+   * D. AI Trip Planner
+   *
+   * Grounds every recommendation in the real database:
+   * 1. Query vehicles from DB matching passengers + budget — DB decides candidates.
+   * 2. Pass safe plain-text list to Gemini (no raw query injection).
+   * 3. Validate returned vehicleId against real DB IDs — prevents hallucination.
+   * 4. Compute rental cost server-side from real pricePerDay — never trust AI numbers.
+   */
+  async planTrip({ source, destination, days, passengers, budget, purpose }) {
+    const vehicleFilter = {
+      listingStatus: "active",
+      isAvailable: true,
+      seats: { $gte: passengers },
+    };
+    if (budget && days) {
+      const maxPerDay = Math.floor(budget / days);
+      if (maxPerDay > 0) vehicleFilter.pricePerDay = { $lte: maxPerDay };
+    }
+
+    const vehicles = await Vehicle.find(vehicleFilter)
+      .sort({ rating: -1 })
+      .limit(6)
+      .select("_id name brand type pricePerDay city seats fuelType transmission rating")
+      .lean();
+
+    // Standard fuel cost: 200 km/day × Rs.100/L ÷ 15 km/L
+    const stdFuelCost = Math.round(200 * days * 100 / 15);
+
+    if (vehicles.length === 0) {
+      return {
+        vehicles: [],
+        recommendedVehicle: null,
+        tripPlan: [],
+        costAnalysis: { estimatedRentalCost: 0, estimatedFuelCost: stdFuelCost, totalEstimatedCost: stdFuelCost, withinBudget: false },
+        travelTips: ["No vehicles matched. Try relaxing the passenger or budget filters."],
+      };
+    }
+
+    const safeSource = source.substring(0, 100);
+    const safeDestination = destination.substring(0, 100);
+    const safePurpose = (purpose || "Leisure").substring(0, 50);
+
+    // Format as safe plain text — never embed raw user data or JSON operators
+    const vehicleListText = vehicles.map((v, i) =>
+      `${i + 1}. ID=${v._id} | ${v.brand} ${v.name} | ${v.type} | Rs.${v.pricePerDay}/day | ${v.city} | ${v.seats} seats | ${v.fuelType}`
+    ).join("\n");
+
+    const budgetLine = budget ? ` | Budget: Rs.${budget}` : "";
+    const prompt = `You are an AI trip planner for a vehicle rental marketplace.
+
+TRIP: ${safeSource} to ${safeDestination} | ${days} day(s) | ${passengers} passenger(s) | ${safePurpose}${budgetLine}
+
+AVAILABLE VEHICLES (use exact ID strings from this list):
+${vehicleListText}
+
+Return ONLY valid JSON matching this exact schema:
+{
+  "recommendedVehicleId": "<exact ID from list above>",
+  "recommendedVehicleName": "<brand and name>",
+  "reason": "<1-2 sentences why this vehicle>",
+  "tripPlan": [{"day": 1, "title": "<title>", "activities": ["<activity>"]}],
+  "estimatedFuelCost": <integer rupees, use 200 km/day, 15 km/L, Rs.100/L>,
+  "travelTips": ["<practical tip>"]
+}`;
+
+    const aiResult = await geminiService.callGemini(prompt, null);
+
+    // Validate: vehicleId MUST exist in real DB list — reject any hallucinated ID
+    const realIdSet = new Set(vehicles.map((v) => v._id.toString()));
+    let selectedVehicle = null;
+
+    if (aiResult && typeof aiResult.recommendedVehicleId === "string") {
+      const candidateId = aiResult.recommendedVehicleId.trim();
+      if (realIdSet.has(candidateId)) {
+        selectedVehicle = vehicles.find((v) => v._id.toString() === candidateId);
+      }
+    }
+
+    if (!selectedVehicle) {
+      selectedVehicle = vehicles[0];
+      logger.warn("AIService", "TRIP_PLANNER_INVALID_VEHICLE_ID", {
+        returnedId: aiResult?.recommendedVehicleId,
+        fallbackId: selectedVehicle._id.toString(),
+      });
+    }
+
+    // Compute rental cost SERVER-SIDE — real pricePerDay × days, never AI numbers
+    const rentalCost = selectedVehicle.pricePerDay * days;
+    const fuelCost = (
+      typeof aiResult?.estimatedFuelCost === "number" &&
+      isFinite(aiResult.estimatedFuelCost) &&
+      aiResult.estimatedFuelCost > 0 &&
+      aiResult.estimatedFuelCost < 500_000
+    ) ? Math.round(aiResult.estimatedFuelCost) : stdFuelCost;
+
+    logger.info("AIService", "TRIP_PLANNER_COMPLETE", {
+      source: safeSource, destination: safeDestination, days,
+      selectedVehicleId: selectedVehicle._id.toString(), vehiclesFound: vehicles.length,
+    });
+
+    return {
+      vehicles,
+      recommendedVehicle: {
+        vehicleId: selectedVehicle._id.toString(),
+        vehicleName: `${selectedVehicle.brand} ${selectedVehicle.name}`,
+        reason: (typeof aiResult?.reason === "string" && aiResult.reason.length < 500)
+          ? aiResult.reason
+          : `Top-rated ${selectedVehicle.type} with ${selectedVehicle.seats} seats for ${passengers} passenger(s).`,
+        vehicleDetail: selectedVehicle,
+      },
+      tripPlan: Array.isArray(aiResult?.tripPlan) ? aiResult.tripPlan.slice(0, days + 2) : [],
+      costAnalysis: {
+        estimatedRentalCost: rentalCost,
+        estimatedFuelCost: fuelCost,
+        totalEstimatedCost: rentalCost + fuelCost,
+        withinBudget: budget ? (rentalCost + fuelCost) <= budget : null,
+      },
+      travelTips: Array.isArray(aiResult?.travelTips)
+        ? aiResult.travelTips.slice(0, 4).filter((t) => typeof t === "string" && t.length < 300)
+        : ["Book early for better availability.", "Carry valid ID and driving licence."],
     };
   },
 };

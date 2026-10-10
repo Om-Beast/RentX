@@ -6,6 +6,7 @@ import { api } from "../context/AuthContext";
 const NAV_LINKS = [
   { label: "Browse Vehicles", href: "/vehicles" },
   { label: "AI Discovery", href: "/ai-discover" },
+  { label: "Trip Planner", href: "/trip-planner" },
 ];
 
 const ROLE_DASHBOARD = {

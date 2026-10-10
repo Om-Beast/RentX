@@ -1,4 +1,3 @@
-import { motion } from "framer-motion";
 
 export default function Footer() {
   const quickLinks = [
@@ -27,11 +26,7 @@ export default function Footer() {
 
   return (
     <footer className="bg-white border-t border-gray-200">
-      <motion.div
-        initial={{ opacity: 0, y: 30 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.6 }}
+      <div
         className="max-w-7xl mx-auto px-4 py-12 sm:px-6 lg:px-8"
       >
         <div className="grid grid-cols-1 md:grid-cols-5 gap-8">
@@ -137,7 +132,7 @@ export default function Footer() {
             </form>
           </div>
         </div>
-      </motion.div>
+      </div>
 
       <div className="border-t border-gray-200 bg-gray-50">
         <div className="max-w-7xl mx-auto px-4 py-4 text-center text-sm text-gray-500">

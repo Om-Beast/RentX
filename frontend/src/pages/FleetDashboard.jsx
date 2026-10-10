@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
 import AnalyticsDashboard from "../components/AnalyticsDashboard";
 import { Link } from "react-router-dom";
 import { api } from "../context/AuthContext";
@@ -122,8 +121,7 @@ export default function FleetDashboard() {
         {/* Stats Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
 
-          <motion.div
-            whileHover={{ y: -8 }}
+          <div
             className="group relative overflow-hidden rounded-3xl p-[1px] bg-gradient-to-br from-indigo-500/40 via-white/10 to-transparent shadow-xl shadow-black/30"
           >
             <div className="bg-white/5 backdrop-blur-xl rounded-[calc(1.5rem-1px)] p-5 sm:p-6 h-full">
@@ -139,10 +137,9 @@ export default function FleetDashboard() {
                 {stats.totalVehicles}
               </p>
             </div>
-          </motion.div>
+          </div>
 
-          <motion.div
-            whileHover={{ y: -8 }}
+          <div
             className="group relative overflow-hidden rounded-3xl p-[1px] bg-gradient-to-br from-blue-500/40 via-white/10 to-transparent shadow-xl shadow-black/30"
           >
             <div className="bg-white/5 backdrop-blur-xl rounded-[calc(1.5rem-1px)] p-5 sm:p-6 h-full">
@@ -158,10 +155,9 @@ export default function FleetDashboard() {
                 {stats.totalBookings}
               </p>
             </div>
-          </motion.div>
+          </div>
 
-          <motion.div
-            whileHover={{ y: -8 }}
+          <div
             className="group relative overflow-hidden rounded-3xl p-[1px] bg-gradient-to-br from-emerald-500/40 via-white/10 to-transparent shadow-xl shadow-black/30"
           >
             <div className="bg-white/5 backdrop-blur-xl rounded-[calc(1.5rem-1px)] p-5 sm:p-6 h-full">
@@ -180,10 +176,9 @@ export default function FleetDashboard() {
               ↑ Fleet earnings
             </p>
             </div>
-          </motion.div>
+          </div>
 
-          <motion.div
-            whileHover={{ y: -8 }}
+          <div
             className="group relative overflow-hidden rounded-3xl p-[1px] bg-gradient-to-br from-amber-500/40 via-white/10 to-transparent shadow-xl shadow-black/30"
           >
             <div className="bg-white/5 backdrop-blur-xl rounded-[calc(1.5rem-1px)] p-5 sm:p-6 h-full">
@@ -200,7 +195,7 @@ export default function FleetDashboard() {
               </p>
 
             </div>
-          </motion.div>
+          </div>
 
         </div>
 

@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { api } from "../context/AuthContext";
 import { Car, CheckCircle, XCircle, Clock, AlertCircle, RefreshCw } from "lucide-react";
 
@@ -128,19 +127,14 @@ export default function FleetBookingRequests() {
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <AnimatePresence>
               {bookings.map(booking => {
                 const isPending = booking.bookingStatus === "pending_owner_approval";
                 const nights = Math.max(1, Math.ceil((new Date(booking.endDate) - new Date(booking.startDate)) / (1000 * 60 * 60 * 24)));
                 const amount = booking.totalAmount || booking.pricing?.totalAmount || 0;
 
                 return (
-                  <motion.div
+                  <div
                     key={booking._id}
-                    initial={{ opacity: 0, y: 16 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.95 }}
-                    transition={{ duration: 0.25 }}
                     className={`relative bg-white/5 border rounded-2xl p-4 ${
                       isPending ? "border-yellow-500/30 shadow-yellow-500/10 shadow-lg" : "border-white/10"
                     }`}
@@ -219,10 +213,9 @@ export default function FleetBookingRequests() {
                         </div>
                       )}
                     </div>
-                  </motion.div>
+                  </div>
                 );
               })}
-            </AnimatePresence>
           </div>
         )}
       </div>
