@@ -204,23 +204,47 @@ Return JSON: { "explanation": "the explanation text" }`;
    * 4. Compute rental cost server-side from real pricePerDay — never trust AI numbers.
    */
   async planTrip({ source, destination, days, passengers, budget, purpose }) {
+    // Validate and escape source before use in $regex — same pattern as discoverByNaturalLanguage
+    const safeSource = source.substring(0, 100).trim();
+    const safeDestination = destination.substring(0, 100).trim();
+    const safePurpose = (purpose || "Leisure").substring(0, 50);
+
     const vehicleFilter = {
       listingStatus: "active",
       isAvailable: true,
       seats: { $gte: passengers },
     };
+
     if (budget && days) {
       const maxPerDay = Math.floor(budget / days);
       if (maxPerDay > 0) vehicleFilter.pricePerDay = { $lte: maxPerDay };
     }
 
-    const vehicles = await Vehicle.find(vehicleFilter)
+    // Apply source city filter with escaped regex — prevents ReDoS on user input
+    // The vehicle.city field stores the pickup city for the vehicle.
+    const escapedSourceCity = escapeRegex(safeSource);
+    const cityFilter = { ...vehicleFilter, city: { $regex: escapedSourceCity, $options: "i" } };
+
+    let vehicles = await Vehicle.find(cityFilter)
       .sort({ rating: -1 })
       .limit(6)
       .select("_id name brand type pricePerDay city seats fuelType transmission rating")
       .lean();
 
+    // Honest no-match: if no vehicles in the requested source city, widen the search
+    // but make the limitation explicit in the response.
+    let cityMismatch = false;
+    if (vehicles.length === 0) {
+      vehicles = await Vehicle.find(vehicleFilter)
+        .sort({ rating: -1 })
+        .limit(6)
+        .select("_id name brand type pricePerDay city seats fuelType transmission rating")
+        .lean();
+      cityMismatch = vehicles.length > 0;
+    }
+
     // Standard fuel cost: 200 km/day × Rs.100/L ÷ 15 km/L
+    // DISCLAIMER: this is a rough estimate, not a measured route cost.
     const stdFuelCost = Math.round(200 * days * 100 / 15);
 
     if (vehicles.length === 0) {
@@ -229,13 +253,11 @@ Return JSON: { "explanation": "the explanation text" }`;
         recommendedVehicle: null,
         tripPlan: [],
         costAnalysis: { estimatedRentalCost: 0, estimatedFuelCost: stdFuelCost, totalEstimatedCost: stdFuelCost, withinBudget: false },
-        travelTips: ["No vehicles matched. Try relaxing the passenger or budget filters."],
+        travelTips: ["No vehicles matched your requirements. Try adjusting the passenger count or budget."],
+        cityMismatch: false,
+        availabilityNote: "isAvailable indicates the vehicle is not currently blocked; date-specific availability is confirmed only after booking.",
       };
     }
-
-    const safeSource = source.substring(0, 100);
-    const safeDestination = destination.substring(0, 100);
-    const safePurpose = (purpose || "Leisure").substring(0, 50);
 
     // Format as safe plain text — never embed raw user data or JSON operators
     const vehicleListText = vehicles.map((v, i) =>
@@ -308,12 +330,21 @@ Return ONLY valid JSON matching this exact schema:
       tripPlan: Array.isArray(aiResult?.tripPlan) ? aiResult.tripPlan.slice(0, days + 2) : [],
       costAnalysis: {
         estimatedRentalCost: rentalCost,
+        // fuelCost is a rough estimate based on 200 km/day, Rs.100/L, 15 km/L fuel efficiency.
+        // Actual fuel cost depends on route distance and vehicle efficiency.
         estimatedFuelCost: fuelCost,
+        fuelCostDisclaimer: "Estimated at 200 km/day, ₹100/L, 15 km/L fuel efficiency. Actual cost will vary.",
         totalEstimatedCost: rentalCost + fuelCost,
         withinBudget: budget ? (rentalCost + fuelCost) <= budget : null,
       },
+      // cityMismatch=true means no vehicles were found in the requested pickup city.
+      // The vehicles shown are the nearest available alternatives from other cities.
+      cityMismatch,
+      availabilityNote: cityMismatch
+        ? `No vehicles found in ${safeSource}. Showing vehicles from other cities — pickup location will differ.`
+        : `Vehicles shown are listed in ${safeSource}. isAvailable indicates the vehicle is not currently blocked; date-specific availability is confirmed only at booking.`,
       travelTips: Array.isArray(aiResult?.travelTips)
-        ? aiResult.travelTips.slice(0, 4).filter((t) => typeof t === "string" && t.length < 300)
+        ? aiResult.travelTips.filter((t) => typeof t === "string" && t.length > 0 && t.length < 300).slice(0, 4)
         : ["Book early for better availability.", "Carry valid ID and driving licence."],
     };
   },

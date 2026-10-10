@@ -1,4 +1,4 @@
-name: RentX CI
+﻿name: RentX CI
 
 on:
   push:
@@ -8,7 +8,7 @@ on:
 
 jobs:
   backend:
-    name: Backend — Test & Audit
+    name: Backend â€” Test & Audit
     runs-on: ubuntu-latest
 
     steps:
@@ -47,7 +47,7 @@ jobs:
         run: npm audit --audit-level=high
 
   frontend:
-    name: Frontend — Build Check
+    name: Frontend â€” Build Check
     runs-on: ubuntu-latest
 
     steps:
@@ -71,3 +71,9 @@ jobs:
           VITE_API_URL: https://rentx-1-ltjq.onrender.com
           VITE_RAZORPAY_KEY_ID: rzp_test_dummy
         run: npm run build
+      - name: Frontend security audit (production deps only)
+        working-directory: frontend
+        # tailwindcss/vite/fast-glob/micromatch/braces are devDependencies only.
+        # They are never deployed — Vercel serves only the compiled dist/ directory.
+        # braces advisory GHSA-vfj7-8cjw-p6xm is mitigated by overrides in package.json.
+        run: npm audit --audit-level=high --omit=dev
