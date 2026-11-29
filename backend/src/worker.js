@@ -1,5 +1,6 @@
 import "dotenv/config";
 import mongoose from "mongoose";
+import { createServer } from "node:http";
 import { setTimeout as wait } from "node:timers/promises";
 import connect from "./config/db.js";
 import { indexes } from "./compiled/indexes.js";
@@ -15,6 +16,7 @@ await indexes();
 const queue = makeQueue();
 const worker = consumer();
 const shutdown = new AbortController();
+let queueClient;
 
 function report(operation, error) {
   console.warn(
@@ -28,9 +30,28 @@ function report(operation, error) {
 }
 queue.on("error", (error) => report("queue", error));
 worker.on("error", (error) => report("consumer", error));
+void queue.client
+  .then((client) => {
+    queueClient = client;
+  })
+  .catch((error) => report("queue_ready", error));
+
+const healthPort = process.env.WORKER_HEALTH_PORT;
+const health = healthPort
+  ? createServer((_req, res) => {
+      const ready =
+        !shutdown.signal.aborted &&
+        mongoose.connection.readyState === 1 &&
+        worker.isRunning() &&
+        queueClient?.status === "ready";
+      res.writeHead(ready ? 200 : 503, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ready }));
+    }).listen(Number(healthPort), "127.0.0.1")
+  : null;
 
 function stop() {
   shutdown.abort();
+  health?.close();
   setTimeout(() => process.exit(1), 12000).unref();
 }
 process.once("SIGTERM", stop);
