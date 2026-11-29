@@ -18,18 +18,16 @@ export function paymentRoutes(provider = razorpay) {
     authorize("CUSTOMER"),
     paymentLimiter,
     async (req, res) =>
-      res
-        .status(201)
-        .json({
-          success: true,
-          keyId: process.env.RAZORPAY_KEY_ID,
-          ...(await createOrder(
-            req.body.bookingId,
-            req.user._id,
-            req.get("x-idempotency-key"),
-            provider(),
-          )),
-        }),
+      res.status(201).json({
+        success: true,
+        keyId: process.env.RAZORPAY_KEY_ID,
+        ...(await createOrder(
+          req.body?.bookingId,
+          req.user._id,
+          req.get("x-idempotency-key"),
+          provider(),
+        )),
+      }),
   );
   r.post(
     "/verify",

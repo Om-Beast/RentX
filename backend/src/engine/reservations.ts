@@ -200,6 +200,15 @@ export function change(bookingId: string, actor: Actor, action: Action) {
       manager = v.owner.equals(actor.id) || actor.role === "ADMIN";
     if (!manager && !(action === "cancel" && b.user.equals(actor.id)))
       throw new AuthorizationError();
+    if (manager && b.bookingStatus === "maintenance" && action === "cancel")
+      return record(
+        b,
+        "cancelled",
+        "MAINTENANCE_CANCELLED",
+        b.user,
+        s,
+        actor.id,
+      );
     const rule = transition(b.bookingStatus, action);
     if (
       action === "pickup" &&

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { once } from "node:events";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import mongoose from "mongoose";
 import { ObjectId, rows } from "../src/compiled/store.js";
 import { bookings, vehicles } from "../src/compiled/reservations.js";
@@ -48,12 +50,117 @@ export async function crashes(h, vehicle, user) {
   assert.equal(n, 1);
   assert.equal((await events().findOne({ _id: event._id })).state, "done");
   await stop(worker);
+  assert.ok(event.trace);
+  const spans = (await readFile(join(h.dir, "process.log"), "utf8"))
+    .split("\n")
+    .flatMap((line) => {
+      try {
+        return [JSON.parse(line)];
+      } catch {
+        return [];
+      }
+    });
+  assert.ok(
+    spans.some(
+      (s) =>
+        s.event === "span" &&
+        s.name === "worker.notify" &&
+        s.traceId === event.trace.traceId &&
+        s.parentSpanId === event.trace.spanId,
+    ),
+  );
+
+  const next = expect(
+    await h.http("/api/bookings", {
+      actor: user,
+      method: "POST",
+      body: { vehicleId: vehicle._id, ...dates(22) },
+    }),
+    201,
+  ).booking;
+  const queued = await events().findOne({ booking: new ObjectId(next._id) });
+  const secondPublisher = h.launch("publish");
+  await milestone(secondPublisher, "enqueued");
+  await stop(secondPublisher, "SIGKILL");
+  assert.equal(
+    await h.client.exists("bull:rentx-notifications:" + queued._id + "-0"),
+    1,
+  );
+  // This Redis process belongs to the disposable experiment.
+  await h.client.flushdb();
+  const restarted = h.launch("worker");
+  await until(
+    async () => (await events().findOne({ _id: queued._id })).state === "done",
+    "event to survive the loss of the Redis queue",
+  );
+  assert.equal(
+    await rows("notifications").countDocuments({ _id: queued._id }),
+    1,
+  );
+
+  const broken = {
+    _id: new ObjectId(),
+    booking: new ObjectId(next._id),
+    recipient: user._id,
+    kind: "UNSUPPORTED_TEST_EVENT",
+    createdAt: new Date(),
+    dueAt: new Date(),
+    state: "pending",
+    generation: 0,
+    failures: 0,
+  };
+  await events().insertOne(broken);
+  await until(
+    async () => (await events().findOne({ _id: broken._id })).state === "dead",
+    "consumer to exhaust bounded retry attempts",
+  );
+  const attempts = Number(
+    await h.client.hget("bull:rentx-notifications:" + broken._id + "-0", "atm"),
+  );
+  assert.equal(attempts, 5);
+  const replayPath =
+    "/api/admin/operations/dead-letters/" + broken._id + "/replay";
+  expect(await h.http(replayPath, { actor: user, method: "POST" }), 403);
+  const administrator = await h.user("ADMIN");
+  assert.ok(
+    expect(
+      await h.http("/api/admin/operations/dead-letters", {
+        actor: administrator,
+      }),
+      200,
+    ).some((e) => e._id === String(broken._id)),
+  );
+  // Repair the isolated fixture before the administrator replays it.
+  await events().updateOne(
+    { _id: broken._id },
+    { $set: { kind: "PICKUP_REMINDER" } },
+  );
+  expect(
+    await h.http(replayPath, { actor: administrator, method: "POST" }),
+    200,
+  );
+  await until(
+    async () => (await events().findOne({ _id: broken._id })).state === "done",
+    "replayed event delivery",
+  );
+  assert.equal(
+    await rows("notifications").countDocuments({ _id: broken._id }),
+    1,
+  );
+  assert.equal((await events().findOne({ _id: broken._id })).generation, 1);
+  await stop(restarted);
   return {
     dispatcherKilledAfterEnqueue: true,
     consumerKilledAfterCommit: true,
     queueCompletionObserved: true,
-    durableEvents: 1,
-    notifications: n,
+    firstEventNotifications: n,
+    redisQueueResetRecovered: true,
+    consumerAttemptsBeforeDeadLetter: attempts,
+    unauthorizedReplayStatus: 403,
+    adminReplayGeneration: 1,
+    durableEvents: 3,
+    notifications: n + 2,
+    traceContinuedInWorker: true,
   };
 }
 export async function paymentChecks(h, v, user, other, owner) {
@@ -340,13 +447,11 @@ export async function races(h, v, u, owner) {
     ["insert", 112, ["TransientTransactionError"], 100],
     ["commitTransaction", 91, ["UnknownTransactionCommitResult"], 110],
   ]) {
-    await mongoose.connection.db
-      .admin()
-      .command({
-        configureFailPoint: "failCommand",
-        mode: { times: 1 },
-        data: { failCommands: [cmd], errorCode: code, errorLabels: labels },
-      });
+    await mongoose.connection.db.admin().command({
+      configureFailPoint: "failCommand",
+      mode: { times: 1 },
+      data: { failCommands: [cmd], errorCode: code, errorLabels: labels },
+    });
     expect(
       await h.http("/api/bookings", {
         actor: u,

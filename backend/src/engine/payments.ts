@@ -68,14 +68,15 @@ const eligible = (b: Booking) =>
   !!b.expiresAt &&
   b.expiresAt > new Date();
 export async function createOrder(
-  bookingId: string,
+  bookingId: unknown,
   user: ObjectId,
   rawKey: unknown,
   g: Gateway,
 ) {
-  const k = key(rawKey) ?? bookingId;
+  const booking = id(bookingId);
+  const k = key(rawKey) ?? booking.toHexString();
   const { p, fresh } = await tx(async (s) => {
-    const { b } = await locked(id(bookingId), s);
+    const { b } = await locked(booking, s);
     if (!b.user.equals(user)) throw new AuthorizationError();
     if (!eligible(b)) throw new ConflictError("This hold cannot be paid");
     const keys = rows<{ _id: string; booking: ObjectId }>("payment_keys");
@@ -153,17 +154,16 @@ export async function createOrder(
     isIdempotent: !fresh,
   };
 }
-export async function callback(
-  body: Record<string, unknown>,
-  user: ObjectId,
-  g: Gateway,
-) {
-  const { razorpayOrderId, razorpayPaymentId, razorpaySignature } = body;
-  if (
-    typeof razorpayOrderId !== "string" ||
-    typeof razorpayPaymentId !== "string"
-  )
-    throw new ValidationError("Missing payment details");
+export async function callback(body: unknown, user: ObjectId, g: Gateway) {
+  const input = z
+    .object({
+      razorpayOrderId: z.string().min(1).max(100),
+      razorpayPaymentId: z.string().min(1).max(100),
+      razorpaySignature: z.string().length(64),
+    })
+    .safeParse(body);
+  if (!input.success) throw new ValidationError("Missing payment details");
+  const { razorpayOrderId, razorpayPaymentId, razorpaySignature } = input.data;
   const p = await payments().findOne({ razorpayOrderId, user });
   if (!p) throw new NotFoundError("Order not found");
   signature(

@@ -40,23 +40,26 @@ export function razorpay(): Gateway {
       503,
     );
   async function call(path: string, data?: object): Promise<unknown> {
-    const response = await fetch("https://api.razorpay.com/v1/" + path, {
-      method: data ? "POST" : "GET",
-      signal: AbortSignal.timeout(4000),
-      headers: {
-        authorization:
-          "Basic " + Buffer.from(key + ":" + secret).toString("base64"),
-        "content-type": "application/json",
-      },
-      body: data ? JSON.stringify(data) : undefined,
-    });
-    if (!response.ok)
+    try {
+      const response = await fetch("https://api.razorpay.com/v1/" + path, {
+        method: data ? "POST" : "GET",
+        signal: AbortSignal.timeout(4000),
+        headers: {
+          authorization:
+            "Basic " + Buffer.from(key + ":" + secret).toString("base64"),
+          "content-type": "application/json",
+        },
+        body: data ? JSON.stringify(data) : undefined,
+      });
+      if (!response.ok) throw new Error("Unexpected provider status");
+      return await response.json();
+    } catch {
       throw new AppError(
         "Payment provider unavailable",
         "PROVIDER_UNAVAILABLE",
         503,
       );
-    return response.json();
+    }
   }
   return {
     create: async (receipt, amount) =>

@@ -30,6 +30,7 @@ export const makeQueue = () =>
     connection: {
       ...connection(),
       enableOfflineQueue: false,
+      commandTimeout: 1500,
       maxRetriesPerRequest: 1,
     },
   });
@@ -52,7 +53,7 @@ export async function publishOne(q: ReturnType<typeof makeQueue>) {
         attempts: 5,
         backoff: { type: "exponential", delay: 250, jitter: 0.5 },
         removeOnComplete: 500,
-        removeOnFail: 500,
+        removeOnFail: false,
       },
     );
     if ((await job.getState()) === "failed")
@@ -83,6 +84,7 @@ const messages: Record<string, string> = {
   BOOKING_APPROVED: "Booking confirmed",
   BOOKING_REJECTED: "Booking declined",
   BOOKING_CANCELLED: "Booking cancelled",
+  MAINTENANCE_CANCELLED: "Maintenance cancelled",
   BOOKING_EXPIRED: "Checkout hold expired",
   PAYMENT_COMPLETED: "Payment received",
   PAYMENT_FAILED: "Payment attempt failed",

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { availableParallelism, cpus, release } from "node:os";
+import { availableParallelism, cpus, release, totalmem } from "node:os";
 import { resolve } from "node:path";
 import { mkdir, writeFile } from "node:fs/promises";
 import { lab, resources, root } from "./lab.mjs";
@@ -28,11 +28,12 @@ const report = {
   environment: {
     commit: git("rev-parse", "HEAD"),
     tree: git("rev-parse", "HEAD^{tree}"),
-    dirty: !!git("status", "--porcelain", "--untracked-files=no"),
+    dirty: !!git("status", "--porcelain"),
     node: process.version,
     kernel: release(),
     cpus: availableParallelism(),
     cpu: cpus()[0]?.model,
+    hostMemoryMiB: Math.round(totalmem() / 1048576),
     apiProcesses: 2,
     replicaMembers: 1,
     mongo: "7.0.24",
@@ -128,16 +129,21 @@ try {
   save("races", await races(h, await h.vehicle(owner), users[5], owner));
   const outage = await h.vehicle(owner);
   await h.stopRedis();
+  const outageStart = performance.now();
   const off = await Promise.all(
-    users
-      .slice(10, 30)
-      .map((actor) =>
-        h.http("/api/bookings", {
-          method: "POST",
-          actor,
-          body: { vehicleId: outage._id, ...dates() },
-        }),
-      ),
+    users.slice(10, 30).map((actor) =>
+      h.http("/api/bookings", {
+        method: "POST",
+        actor,
+        body: { vehicleId: outage._id, ...dates() },
+      }),
+    ),
+  );
+  const outageMetrics = metrics(
+    "redisOutage",
+    off,
+    performance.now() - outageStart,
+    [201, 409],
   );
   assert.equal(off.filter((r) => r.status === 201).length, 1);
   assert.equal(off.filter((r) => r.status === 409).length, 19);
@@ -154,7 +160,7 @@ try {
   });
   expect(sensitive, 503);
   save("redisOutage", {
-    requests: 20,
+    ...outageMetrics,
     holds: 1,
     conflicts: 19,
     blockingRows: 1,
@@ -192,6 +198,7 @@ try {
     keys: p.executionStats.totalKeysExamined,
     returned: p.executionStats.nReturned,
     ms: p.executionStats.executionTimeMillis,
+    winningPlan: p.queryPlanner.winningPlan,
   });
   assert.ok(stats(post).docs < stats(pre).docs);
   save("queryPlan", {
@@ -201,6 +208,7 @@ try {
   });
   async function reads(name) {
     for (let i = 0; i < 20; i++) expect(await h.http("/api/vehicles"), 200);
+    const beforeRead = await resources(h.pids());
     const t = performance.now(),
       list = [];
     for (let i = 0; i < 25; i++)
@@ -210,8 +218,17 @@ try {
         )),
       );
     const m = metrics(name, list, performance.now() - t, [200]);
+    const afterRead = await resources(h.pids());
     assert.equal(m.unexpectedErrors, 0);
-    return { ...m, hits: list.filter((r) => r.cache === "hit").length };
+    return {
+      ...m,
+      hits: list.filter((r) => r.cache === "hit").length,
+      processCpuSeconds: +(
+        afterRead.cpuSeconds - beforeRead.cpuSeconds
+      ).toFixed(3),
+      rssStartKiB: beforeRead.rssKiB,
+      rssEndKiB: afterRead.rssKiB,
+    };
   }
   const uncached = await reads("uncached");
   await h.apiPair(true);
@@ -225,8 +242,20 @@ try {
     }),
     200,
   );
-  assert.equal((await h.http("/api/vehicles")).cache, "miss");
-  save("catalog", { uncached, cached, invalidated: true });
+  const coldFill = await Promise.all(
+    Array.from({ length: 8 }, () => h.http("/api/vehicles")),
+  );
+  coldFill.forEach((r) => expect(r, 200));
+  const cacheOutcomes = {};
+  for (const r of coldFill)
+    cacheOutcomes[r.cache] = (cacheOutcomes[r.cache] ?? 0) + 1;
+  assert.equal(cacheOutcomes.miss, 1);
+  save("catalog", {
+    uncached,
+    cached,
+    invalidated: true,
+    coldFill: cacheOutcomes,
+  });
   await mkdir(output, { recursive: true });
   if (process.env.BROWSER_BIN) {
     const { browserCheck } = await import("./browser.mjs");

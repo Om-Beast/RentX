@@ -1,0 +1,611 @@
+{
+  "openapi": "3.0.3",
+  "info": {"title": "RentX", "version": "2.0.0", "description": "Vehicle rentals and test-mode payments. Protected operations check current role and resource ownership in MongoDB."},
+  "paths": {
+    "/health": {
+      "get": {"tags": ["Operations"], "summary": "MongoDB readiness", "security": [], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"status": {"type": "string"}, "database": {"type": "string"}, "uptime": {"type": "integer"}}}}}}, "503": {"$ref": "#/components/responses/Error503"}}}
+    },
+    "/live": {
+      "get": {"tags": ["Operations"], "summary": "Process liveness", "security": [], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"alive": {"type": "boolean"}}}}}}}}
+    },
+    "/internal/metrics": {
+      "get": {"tags": ["Operations"], "summary": "Per-process Prometheus metrics for an administrator", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"text/plain": {"schema": {"type": "string"}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}}
+    },
+    "/api/openapi.json": {
+      "get": {"tags": ["Openapi.Json"], "summary": "Download the API contract", "security": [], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object"}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}}
+    },
+    "/api/auth/register": {
+      "post": {"tags": ["Auth"], "summary": "Register a customer or fleet owner", "security": [], "responses": {"201": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"success": {"type": "boolean"}, "user": {"$ref": "#/components/schemas/User"}}, "required": ["success", "user"]}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"name": {"type": "string"}, "email": {"type": "string", "format": "email"}, "password": {"type": "string", "format": "password", "minLength": 6}, "role": {"type": "string", "enum": ["CUSTOMER", "FLEET_OWNER"]}}, "required": ["name", "email", "password"]}}}}}
+    },
+    "/api/auth/login": {
+      "post": {"tags": ["Auth"], "summary": "Exchange credentials for a JWT", "security": [], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"token": {"type": "string"}, "user": {"$ref": "#/components/schemas/User"}}}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"email": {"type": "string"}, "password": {"type": "string"}}, "required": ["email", "password"]}}}}}
+    },
+    "/api/auth/me": {
+      "get": {"tags": ["Auth"], "summary": "Read the current account", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"success": {"type": "boolean"}, "user": {"$ref": "#/components/schemas/User"}}, "required": ["success", "user"]}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}}
+    },
+    "/api/vehicles": {
+      "get": {"tags": ["Vehicles"], "summary": "Search the public catalog", "security": [], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"vehicles": {"type": "array", "items": {"$ref": "#/components/schemas/Vehicle"}}, "pagination": {"type": "object"}}}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "parameters": [{"name": "type", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "city", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "search", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "transmission", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "fuelType", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "sortBy", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "order", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "isAvailable", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "page", "in": "query", "required": false, "schema": {"type": "integer"}}, {"name": "limit", "in": "query", "required": false, "schema": {"type": "integer"}}, {"name": "minPrice", "in": "query", "required": false, "schema": {"type": "integer"}}, {"name": "maxPrice", "in": "query", "required": false, "schema": {"type": "integer"}}, {"name": "seats", "in": "query", "required": false, "schema": {"type": "integer"}}]},
+      "post": {"tags": ["Vehicles"], "summary": "Create an owned listing", "security": [{"bearerAuth": []}], "responses": {"201": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"success": {"type": "boolean"}, "vehicle": {"$ref": "#/components/schemas/Vehicle"}}, "required": ["success", "vehicle"]}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"name": {"type": "string"}, "brand": {"type": "string"}, "model": {"type": "string"}, "type": {"type": "string"}, "description": {"type": "string"}, "location": {"type": "string"}, "city": {"type": "string"}, "transmission": {"type": "string"}, "fuelType": {"type": "string"}, "year": {"type": "integer"}, "pricePerDay": {"type": "number"}, "seats": {"type": "integer"}, "securityDeposit": {"type": "number"}, "images": {"type": "array", "items": {"type": "string"}}, "listingStatus": {"type": "string"}}, "required": ["name", "brand", "model", "year", "type", "description", "pricePerDay", "seats", "location", "city"]}}}}}
+    },
+    "/api/vehicles/my-vehicles": {
+      "get": {"tags": ["Vehicles"], "summary": "List owned vehicles", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"success": {"type": "boolean"}, "vehicles": {"type": "array", "items": {"$ref": "#/components/schemas/Vehicle"}}}, "required": ["success", "vehicles"]}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}}
+    },
+    "/api/vehicles/{id}": {
+      "get": {"tags": ["Vehicles"], "summary": "Read an active listing", "security": [], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"success": {"type": "boolean"}, "vehicle": {"$ref": "#/components/schemas/Vehicle"}}, "required": ["success", "vehicle"]}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}}]},
+      "patch": {"tags": ["Vehicles"], "summary": "Update allowed listing fields", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"success": {"type": "boolean"}, "vehicle": {"$ref": "#/components/schemas/Vehicle"}}, "required": ["success", "vehicle"]}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"name": {"type": "string"}, "brand": {"type": "string"}, "model": {"type": "string"}, "type": {"type": "string"}, "description": {"type": "string"}, "location": {"type": "string"}, "city": {"type": "string"}, "transmission": {"type": "string"}, "fuelType": {"type": "string"}, "year": {"type": "integer"}, "pricePerDay": {"type": "number"}, "seats": {"type": "integer"}, "securityDeposit": {"type": "number"}, "images": {"type": "array", "items": {"type": "string"}}, "listingStatus": {"type": "string"}}}}}}},
+      "put": {"tags": ["Vehicles"], "summary": "Update allowed listing fields", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"success": {"type": "boolean"}, "vehicle": {"$ref": "#/components/schemas/Vehicle"}}, "required": ["success", "vehicle"]}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"name": {"type": "string"}, "brand": {"type": "string"}, "model": {"type": "string"}, "type": {"type": "string"}, "description": {"type": "string"}, "location": {"type": "string"}, "city": {"type": "string"}, "transmission": {"type": "string"}, "fuelType": {"type": "string"}, "year": {"type": "integer"}, "pricePerDay": {"type": "number"}, "seats": {"type": "integer"}, "securityDeposit": {"type": "number"}, "images": {"type": "array", "items": {"type": "string"}}, "listingStatus": {"type": "string"}}}}}}},
+      "delete": {"tags": ["Vehicles"], "summary": "Deactivate an owned listing", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object"}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}}]}
+    },
+    "/api/vehicles/{id}/toggle-availability": {
+      "patch": {"tags": ["Vehicles"], "summary": "Toggle listing availability", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"isAvailable": {"type": "boolean"}}}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}}]}
+    },
+    "/api/vehicles/{id}/images": {
+      "post": {"tags": ["Vehicles"], "summary": "Upload vehicle images", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"images": {"type": "array", "items": {"type": "string"}}}}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}}], "requestBody": {"required": true, "content": {"multipart/form-data": {"schema": {"type": "object", "properties": {"images": {"type": "array", "items": {"type": "string", "format": "binary"}}}, "required": ["images"]}}}}}
+    },
+    "/api/vehicles/{id}/images/{publicId}": {
+      "delete": {"tags": ["Vehicles"], "summary": "Remove an image belonging to this listing", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object"}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}}, {"name": "publicId", "in": "path", "required": true, "schema": {"type": "string"}}]}
+    },
+    "/api/bookings": {
+      "post": {"tags": ["Bookings"], "summary": "Create or replay a 30-minute reservation hold", "security": [{"bearerAuth": []}], "responses": {"201": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"success": {"type": "boolean"}, "booking": {"$ref": "#/components/schemas/Booking"}}, "required": ["success", "booking"]}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "parameters": [{"name": "x-idempotency-key", "in": "header", "required": false, "schema": {"type": "string", "pattern": "^[a-zA-Z0-9._-]{1,96}$"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Selection"}}}}}
+    },
+    "/api/bookings/maintenance": {
+      "post": {"tags": ["Bookings"], "summary": "Block an owned vehicle for maintenance", "security": [{"bearerAuth": []}], "responses": {"201": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"success": {"type": "boolean"}, "booking": {"$ref": "#/components/schemas/Booking"}}, "required": ["success", "booking"]}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "parameters": [{"name": "x-idempotency-key", "in": "header", "required": false, "schema": {"type": "string", "pattern": "^[a-zA-Z0-9._-]{1,96}$"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Selection"}}}}}
+    },
+    "/api/bookings/my-bookings": {
+      "get": {"tags": ["Bookings"], "summary": "List bookings visible to this account", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"success": {"type": "boolean"}, "bookings": {"type": "array", "items": {"$ref": "#/components/schemas/Booking"}}}, "required": ["success", "bookings"]}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}}
+    },
+    "/api/bookings/owner-bookings": {
+      "get": {"tags": ["Bookings"], "summary": "List bookings visible to this account", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"success": {"type": "boolean"}, "bookings": {"type": "array", "items": {"$ref": "#/components/schemas/Booking"}}}, "required": ["success", "bookings"]}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}}
+    },
+    "/api/bookings/availability/{vehicleId}": {
+      "get": {"tags": ["Bookings"], "summary": "Read calendar blocks", "security": [], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"bookedRanges": {"type": "array", "items": {"type": "object"}}}}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "parameters": [{"name": "vehicleId", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}}]}
+    },
+    "/api/bookings/check-availability": {
+      "get": {"tags": ["Bookings"], "summary": "Check a proposed interval", "security": [], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"available": {"type": "boolean"}}}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "parameters": [{"name": "vehicleId", "in": "query", "required": true, "schema": {"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}}, {"name": "startDate", "in": "query", "required": true, "schema": {"type": "string", "description": "A date at UTC midnight or an ISO instant carrying Z or a numeric offset."}}, {"name": "endDate", "in": "query", "required": true, "schema": {"type": "string", "description": "A date at UTC midnight or an ISO instant carrying Z or a numeric offset."}}]}
+    },
+    "/api/bookings/{id}": {
+      "get": {"tags": ["Bookings"], "summary": "Read an authorized booking", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"success": {"type": "boolean"}, "booking": {"$ref": "#/components/schemas/Booking"}}, "required": ["success", "booking"]}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}}]}
+    },
+    "/api/bookings/{id}/cancel": {
+      "patch": {"tags": ["Bookings"], "summary": "Cancel a booking", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"success": {"type": "boolean"}, "booking": {"$ref": "#/components/schemas/Booking"}}, "required": ["success", "booking"]}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}}]}
+    },
+    "/api/bookings/{id}/confirm": {
+      "patch": {"tags": ["Bookings"], "summary": "Confirm a booking", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"success": {"type": "boolean"}, "booking": {"$ref": "#/components/schemas/Booking"}}, "required": ["success", "booking"]}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}}]}
+    },
+    "/api/bookings/{id}/reject": {
+      "patch": {"tags": ["Bookings"], "summary": "Reject a booking", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"success": {"type": "boolean"}, "booking": {"$ref": "#/components/schemas/Booking"}}, "required": ["success", "booking"]}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}}]}
+    },
+    "/api/bookings/{id}/pickup": {
+      "patch": {"tags": ["Bookings"], "summary": "Pickup a booking", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"success": {"type": "boolean"}, "booking": {"$ref": "#/components/schemas/Booking"}}, "required": ["success", "booking"]}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}}]}
+    },
+    "/api/bookings/{id}/return": {
+      "patch": {"tags": ["Bookings"], "summary": "Return a booking", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"success": {"type": "boolean"}, "booking": {"$ref": "#/components/schemas/Booking"}}, "required": ["success", "booking"]}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}}]}
+    },
+    "/api/payments/create-order": {
+      "post": {"tags": ["Payments"], "summary": "Create or resume the owned sandbox payment order", "security": [{"bearerAuth": []}], "responses": {"201": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"success": {"type": "boolean"}, "keyId": {"type": "string"}, "orderId": {"type": "string"}, "currency": {"type": "string", "enum": ["INR"]}, "amount": {"type": "integer"}, "isIdempotent": {"type": "boolean"}}}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "parameters": [{"name": "x-idempotency-key", "in": "header", "required": false, "schema": {"type": "string", "pattern": "^[a-zA-Z0-9._-]{1,96}$"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"bookingId": {"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}}, "required": ["bookingId"]}}}}}
+    },
+    "/api/payments/verify": {
+      "post": {"tags": ["Payments"], "summary": "Verify callback signature and fetch captured payment", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"paymentId": {"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}, "status": {"type": "string"}}}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"razorpayOrderId": {"type": "string"}, "razorpayPaymentId": {"type": "string"}, "razorpaySignature": {"type": "string"}}, "required": ["razorpayOrderId", "razorpayPaymentId", "razorpaySignature"]}}}}}
+    },
+    "/api/payments/webhook": {
+      "post": {"tags": ["Payments"], "summary": "Accept the signed, unmodified Razorpay JSON bytes", "security": [], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"accepted": {"type": "boolean"}, "state": {"type": "string", "enum": ["done", "pending", "review"]}}}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}, "202": {"description": "Persisted for reconciliation or operator review", "content": {"application/json": {"schema": {"type": "object", "properties": {"accepted": {"type": "boolean"}, "state": {"type": "string", "enum": ["done", "pending", "review"]}}}}}}}, "description": "The event ID identifies transport retries. The HMAC covers the exact body bytes. HTTP 202 retains pending or review work in MongoDB.", "parameters": [{"name": "x-razorpay-signature", "in": "header", "required": true, "schema": {"type": "string"}}, {"name": "x-razorpay-event-id", "in": "header", "required": true, "schema": {"type": "string"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"event": {"type": "string"}, "payload": {"type": "object", "properties": {"payment": {"type": "object", "properties": {"entity": {"type": "object"}}}, "refund": {"type": "object", "properties": {"entity": {"type": "object"}}}}}}, "required": ["event", "payload"]}}}}}
+    },
+    "/api/payments/bookings/{id}/invoice": {
+      "get": {"tags": ["Payments"], "summary": "Download an owned sandbox receipt", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"text/plain": {"schema": {"type": "string"}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}}]}
+    },
+    "/api/assistant/search": {
+      "post": {"tags": ["Assistant"], "summary": "Search authorized inventory from trip fields or text", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"stage": {"type": "string", "enum": ["clarify", "results"]}, "mode": {"type": "string", "enum": ["provider", "fallback", "form"]}, "missing": {"type": "array", "items": {"type": "string"}}, "filters": {"$ref": "#/components/schemas/TripFilters"}, "options": {"type": "array", "items": {"$ref": "#/components/schemas/Option"}}}}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"message": {"type": "string", "maxLength": 600}, "filters": {"$ref": "#/components/schemas/TripFilters"}}}}}}}
+    },
+    "/api/assistant/proposals": {
+      "post": {"tags": ["Assistant"], "summary": "Prepare a five-minute quote for approval", "security": [{"bearerAuth": []}], "responses": {"201": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Proposal"}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Selection"}}}}}
+    },
+    "/api/assistant/proposals/{id}/approve": {
+      "post": {"tags": ["Assistant"], "summary": "Approve the displayed quote as its customer", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"stage": {"type": "string", "enum": ["reserved"]}, "booking": {"$ref": "#/components/schemas/Booking"}}}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"approved": {"type": "boolean", "enum": [true]}, "fingerprint": {"type": "string", "minLength": 64, "maxLength": 64}}, "required": ["approved", "fingerprint"]}}}}}
+    },
+    "/api/admin/operations/dead-letters": {
+      "get": {"tags": ["Admin"], "summary": "List dead events for an administrator", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/OutboxEvent"}}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}}
+    },
+    "/api/admin/operations/dead-letters/{id}/replay": {
+      "post": {"tags": ["Admin"], "summary": "Replay one dead event into a new generation", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OutboxEvent"}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}}]}
+    },
+    "/api/admin/operations/payment-review": {
+      "get": {"tags": ["Admin"], "summary": "Inspect unresolved payments and financial exceptions", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"orders": {"type": "array", "items": {"type": "object"}}, "webhooks": {"type": "array", "items": {"type": "object"}}, "refunds": {"type": "array", "items": {"type": "object"}}}}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}}
+    },
+    "/api/dashboard/stats": {
+      "get": {"tags": ["Dashboard"], "summary": "Read fleet stats", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object"}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}}
+    },
+    "/api/dashboard/recent-bookings": {
+      "get": {"tags": ["Dashboard"], "summary": "Read fleet recent-bookings", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object"}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}}
+    },
+    "/api/dashboard/analytics": {
+      "get": {"tags": ["Dashboard"], "summary": "Read fleet analytics", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object"}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}}
+    },
+    "/api/admin/users": {
+      "get": {"tags": ["Admin"], "summary": "Read platform users as an administrator", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object"}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}}
+    },
+    "/api/admin/users/{id}": {
+      "get": {"tags": ["Admin"], "summary": "Read platform users as an administrator", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object"}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}}]}
+    },
+    "/api/admin/vehicles": {
+      "get": {"tags": ["Admin"], "summary": "Read platform vehicles as an administrator", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object"}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}}
+    },
+    "/api/admin/bookings": {
+      "get": {"tags": ["Admin"], "summary": "Read platform bookings as an administrator", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object"}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}}
+    },
+    "/api/admin/payments": {
+      "get": {"tags": ["Admin"], "summary": "Read platform payments as an administrator", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object"}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}}
+    },
+    "/api/admin/analytics": {
+      "get": {"tags": ["Admin"], "summary": "Read platform analytics as an administrator", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object"}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}}
+    },
+    "/api/admin/users/{id}/suspend": {
+      "patch": {"tags": ["Admin"], "summary": "Set account suspension", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object"}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"suspend": {"type": "boolean"}, "reason": {"type": "string"}}, "required": ["suspend"]}}}}}
+    },
+    "/api/admin/vehicles/{id}/moderate": {
+      "patch": {"tags": ["Admin"], "summary": "Moderate a listing", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"success": {"type": "boolean"}, "vehicle": {"$ref": "#/components/schemas/Vehicle"}}, "required": ["success", "vehicle"]}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"listingStatus": {"type": "string", "enum": ["active", "draft", "paused", "deactivated"]}, "reason": {"type": "string"}}, "required": ["listingStatus"]}}}}}
+    },
+    "/api/notifications/my-notifications": {
+      "get": {"tags": ["Notifications"], "summary": "List own notifications", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"notifications": {"type": "array", "items": {"type": "object"}}, "pagination": {"type": "object"}}}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}}
+    },
+    "/api/notifications/unread-count": {
+      "get": {"tags": ["Notifications"], "summary": "Count own unread notifications", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object", "properties": {"count": {"type": "integer"}}}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}}
+    },
+    "/api/notifications/read-all": {
+      "patch": {"tags": ["Notifications"], "summary": "Mark own notifications as read", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object"}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}}
+    },
+    "/api/notifications/{id}/read": {
+      "patch": {"tags": ["Notifications"], "summary": "Mark one owned notification as read", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object"}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}}]}
+    },
+    "/api/reviews": {
+      "post": {"tags": ["Reviews"], "summary": "Review a completed rental", "security": [{"bearerAuth": []}], "responses": {"201": {"description": "Success", "content": {"application/json": {"schema": {"type": "object"}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"bookingId": {"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}, "rating": {"type": "integer"}, "comment": {"type": "string"}}, "required": ["bookingId", "rating"]}}}}}
+    },
+    "/api/reviews/vehicle/{vehicleId}": {
+      "get": {"tags": ["Reviews"], "summary": "Read listing reviews", "security": [], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object"}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "parameters": [{"name": "vehicleId", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}}]}
+    },
+    "/api/ai/discover": {
+      "post": {"tags": ["Ai"], "summary": "Search listings in natural language", "security": [], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object"}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}}}}}
+    },
+    "/api/ai/generate-description": {
+      "post": {"tags": ["Ai"], "summary": "Draft copy for a fleet listing", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object"}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"name": {"type": "string"}, "brand": {"type": "string"}, "model": {"type": "string"}, "type": {"type": "string"}, "description": {"type": "string"}, "location": {"type": "string"}, "city": {"type": "string"}, "transmission": {"type": "string"}, "fuelType": {"type": "string"}, "year": {"type": "integer"}, "pricePerDay": {"type": "number"}, "seats": {"type": "integer"}, "securityDeposit": {"type": "number"}, "images": {"type": "array", "items": {"type": "string"}}, "listingStatus": {"type": "string"}}}}}}}
+    },
+    "/api/ai/recommendations": {
+      "get": {"tags": ["Ai"], "summary": "Read matching listings for this user", "security": [{"bearerAuth": []}], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object"}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}}
+    },
+    "/api/ai/trip-planner": {
+      "post": {"tags": ["Ai"], "summary": "Generate a trip plan", "security": [], "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"type": "object"}}}}, "400": {"$ref": "#/components/responses/Error400"}, "401": {"$ref": "#/components/responses/Error401"}, "403": {"$ref": "#/components/responses/Error403"}, "404": {"$ref": "#/components/responses/Error404"}, "409": {"$ref": "#/components/responses/Error409"}, "429": {"$ref": "#/components/responses/Error429"}, "503": {"$ref": "#/components/responses/Error503"}}, "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"source": {"type": "string"}, "destination": {"type": "string"}, "days": {"type": "integer"}, "passengers": {"type": "integer"}, "budget": {"type": "number"}, "purpose": {"type": "string"}}, "required": ["source", "destination", "days", "passengers"]}}}}}
+    }
+  },
+  "components": {
+  "securitySchemes": {
+    "bearerAuth": {
+      "type": "http",
+      "scheme": "bearer",
+      "bearerFormat": "JWT"
+    }
+  },
+  "schemas": {
+    "Selection": {
+      "type": "object",
+      "properties": {
+        "vehicleId": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{24}$"
+        },
+        "pickupDate": {
+          "type": "string",
+          "description": "A date at UTC midnight or an ISO instant carrying Z or a numeric offset."
+        },
+        "returnDate": {
+          "type": "string",
+          "description": "A date at UTC midnight or an ISO instant carrying Z or a numeric offset."
+        }
+      },
+      "required": [
+        "vehicleId",
+        "pickupDate",
+        "returnDate"
+      ]
+    },
+    "TripFilters": {
+      "type": "object",
+      "properties": {
+        "city": {
+          "type": "string"
+        },
+        "pickupDate": {
+          "type": "string",
+          "description": "A date at UTC midnight or an ISO instant carrying Z or a numeric offset."
+        },
+        "returnDate": {
+          "type": "string",
+          "description": "A date at UTC midnight or an ISO instant carrying Z or a numeric offset."
+        },
+        "minSeats": {
+          "type": "integer"
+        },
+        "budgetRupees": {
+          "type": "number"
+        },
+        "transmission": {
+          "type": "string",
+          "enum": [
+            "manual",
+            "automatic"
+          ]
+        }
+      }
+    },
+    "Quote": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer"
+        },
+        "days": {
+          "type": "integer"
+        },
+        "base": {
+          "type": "integer"
+        },
+        "gst": {
+          "type": "integer"
+        },
+        "fee": {
+          "type": "integer"
+        },
+        "deposit": {
+          "type": "integer"
+        },
+        "total": {
+          "type": "integer"
+        },
+        "currency": {
+          "type": "string",
+          "enum": [
+            "INR"
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "days",
+        "base",
+        "gst",
+        "fee",
+        "deposit",
+        "total",
+        "currency"
+      ],
+      "description": "Version 1. All money fields are integer paise."
+    },
+    "Booking": {
+      "type": "object",
+      "properties": {
+        "_id": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{24}$"
+        },
+        "user": {},
+        "vehicle": {},
+        "startDate": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "endDate": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "quote": {
+          "$ref": "#/components/schemas/Quote"
+        },
+        "bookingStatus": {
+          "type": "string",
+          "enum": [
+            "pending_payment",
+            "payment_pending",
+            "pending_owner_approval",
+            "confirmed",
+            "active",
+            "completed",
+            "cancelled",
+            "rejected",
+            "expired",
+            "maintenance",
+            "refund_pending",
+            "refunded"
+          ]
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "paid",
+            "failed",
+            "refund_pending",
+            "refunded"
+          ]
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "nullable": true
+        },
+        "totalAmount": {
+          "type": "number"
+        },
+        "timeline": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "eventType": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "_id",
+        "startDate",
+        "endDate",
+        "bookingStatus",
+        "paymentStatus"
+      ]
+    },
+    "Vehicle": {
+      "type": "object",
+      "properties": {
+        "_id": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{24}$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "city": {
+          "type": "string"
+        },
+        "owner": {},
+        "isAvailable": {
+          "type": "boolean"
+        },
+        "pricePerDay": {
+          "type": "number"
+        },
+        "images": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "User": {
+      "type": "object",
+      "properties": {
+        "_id": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{24}$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "CUSTOMER",
+            "FLEET_OWNER",
+            "ADMIN"
+          ]
+        }
+      }
+    },
+    "Error": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean"
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "requestId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "message"
+          ]
+        }
+      },
+      "required": [
+        "error"
+      ]
+    },
+    "OutboxEvent": {
+      "type": "object",
+      "properties": {
+        "_id": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{24}$"
+        },
+        "booking": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{24}$"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "leased",
+            "done",
+            "dead"
+          ]
+        },
+        "generation": {
+          "type": "integer"
+        },
+        "failures": {
+          "type": "integer"
+        },
+        "replayedBy": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{24}$"
+        }
+      }
+    },
+    "Option": {
+      "type": "object",
+      "properties": {
+        "vehicleId": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{24}$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "seats": {
+          "type": "integer"
+        },
+        "transmission": {
+          "type": "string"
+        },
+        "quote": {
+          "$ref": "#/components/schemas/Quote"
+        }
+      }
+    },
+    "Proposal": {
+      "type": "object",
+      "properties": {
+        "stage": {
+          "type": "string",
+          "enum": [
+            "awaiting_approval"
+          ]
+        },
+        "proposalId": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{24}$"
+        },
+        "selection": {
+          "$ref": "#/components/schemas/Selection"
+        },
+        "vehicleName": {
+          "type": "string"
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "quote": {
+          "$ref": "#/components/schemas/Quote"
+        }
+      }
+    }
+  },
+  "responses": {
+    "Error400": {
+      "description": "Invalid input",
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "Error401": {
+      "description": "Authentication required",
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "Error403": {
+      "description": "Role, ownership or signature check failed",
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "Error404": {
+      "description": "Resource unavailable",
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "Error409": {
+      "description": "State, idempotency or interval conflict",
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "Error413": {
+      "description": "Request body too large",
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "Error429": {
+      "description": "Shared rate window exhausted",
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "Error503": {
+      "description": "Required dependency unavailable or overloaded",
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    }
+  }
+}
+}

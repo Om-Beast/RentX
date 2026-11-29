@@ -2,6 +2,7 @@ name: rentx
 x-backend: &backend
   build: ./backend
   restart: unless-stopped
+  stop_grace_period: 15s
   depends_on:
     mongo-init: { condition: service_completed_successfully }
     redis: { condition: service_healthy }

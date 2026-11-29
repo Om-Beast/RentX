@@ -19,7 +19,8 @@
     "worker": "node src/worker.js",
     "experiment": "node experiments/run.mjs",
     "migrate:holds": "node scripts/migrate-holds.js",
-    "format:check": "prettier --check \"src/engine/*.ts\" \"experiments/*.mjs\""
+    "format:check": "prettier --check \"src/engine/*.ts\" \"experiments/*.mjs\"",
+    "contract:check": "node scripts/check-contract.js"
   },
   "jest": {
     "testEnvironment": "node",

@@ -7,9 +7,11 @@
  * Imported by: server.js (production) and tests (test environment).
  */
 import express from "express";
+import { fileURLToPath } from "node:url";
 import cors from "cors";
 import mongoose from "mongoose";
 
+import { AuthorizationError } from "./utils/errors.js";
 import requestId from "./middlewares/requestId.middleware.js";
 import errorHandler from "./middlewares/errorHandler.middleware.js";
 import { generalLimiter } from "./middlewares/rateLimit.middleware.js";
@@ -45,6 +47,8 @@ export function createApp({ provider, planner } = {}) {
   // Function-based origin supports multiple origins without wildcards (required
   // for credentials: true). Supports Vercel production, local dev, and env override.
   const ALLOWED_ORIGINS = new Set([
+    "http://localhost:8080",
+    "http://127.0.0.1:8080",
     "http://localhost:5173",
     "http://localhost:3000",
     "https://rent-x-sd4b.vercel.app",
@@ -66,7 +70,7 @@ export function createApp({ provider, planner } = {}) {
         ) {
           return callback(null, true);
         }
-        callback(new Error(`CORS: origin '${origin}' not allowed`));
+        callback(new AuthorizationError("Origin not allowed"));
       },
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
       allowedHeaders: [
@@ -83,7 +87,10 @@ export function createApp({ provider, planner } = {}) {
   app.use(requestId);
 
   // Webhook route MUST use raw body BEFORE express.json() strips it
-  app.use("/api/payments/webhook", express.raw({ type: "application/json" }));
+  app.use(
+    "/api/payments/webhook",
+    express.raw({ type: "application/json", limit: "256kb", inflate: false }),
+  );
 
   app.use(express.json({ limit: "256kb" }));
 
@@ -107,7 +114,7 @@ export function createApp({ provider, planner } = {}) {
   });
 
   // ─── Health Check ─────────────────────────────────────────────────────────────
-  app.get("/health", (_req, res) => {
+  app.get("/health", async (_req, res) => {
     const dbState = mongoose.connection.readyState;
     const dbStatus =
       dbState === 1
@@ -117,7 +124,18 @@ export function createApp({ provider, planner } = {}) {
           : dbState === 3
             ? "disconnecting"
             : "disconnected";
-    const isHealthy = dbStatus === "connected";
+    let isHealthy = false;
+    if (dbStatus === "connected") {
+      try {
+        const hello = await mongoose.connection
+          .getClient()
+          .db("admin")
+          .command({ hello: 1 }, { timeoutMS: 1000 });
+        isHealthy = hello.isWritablePrimary === true;
+      } catch {
+        // Keep readiness degraded until the primary is reachable.
+      }
+    }
     res.status(isHealthy ? 200 : 503).json({
       success: isHealthy,
       service: "RentX API",
@@ -126,11 +144,15 @@ export function createApp({ provider, planner } = {}) {
       timestamp: new Date().toISOString(),
       uptime: Math.floor(process.uptime()),
       database: dbStatus,
+      writable: isHealthy,
       environment: process.env.NODE_ENV || "development",
     });
   });
 
   // ─── API Routes ───────────────────────────────────────────────────────────────
+  app.get("/api/openapi.json", (_req, res) =>
+    res.sendFile(fileURLToPath(new URL("../openapi.json", import.meta.url))),
+  );
   app.use("/api/auth", authRoutes);
   app.use("/api/vehicles", vehicleRoutes);
   app.use("/api/bookings", bookingRoutes);
