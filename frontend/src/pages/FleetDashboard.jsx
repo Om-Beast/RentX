@@ -49,6 +49,7 @@ export default function FleetDashboard() {
 
       <div className="relative p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
 
+        {loadError && <p className="text-red-300" role="alert">{loadError}</p>}
         {/* Header */}
         <div className="mb-8 sm:mb-10">
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-white tracking-tight">

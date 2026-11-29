@@ -5,7 +5,6 @@ import VehicleCard from "../components/VehicleCard";
 import {
   Search, Car, Bike, ShieldCheck, Lock, BadgeIndianRupee,
   Star, ChevronRight, Zap, Map, ArrowRight, Sparkles, MapPin,
-  CalendarDays, Users,
 } from "lucide-react";
 
 const VEHICLE_TYPES = [
@@ -157,11 +156,11 @@ export default function Home() {
           {/* Quick links */}
           <div className="flex flex-wrap justify-center gap-3 mt-6">
             <Link
-              to="/ai-discover"
+              to="/assistant"
               className="inline-flex items-center gap-1.5 text-sm text-blue-600 hover:text-blue-700 font-medium"
             >
               <Sparkles className="w-4 h-4" aria-hidden="true" />
-              Try AI Discovery
+              Try Booking assistant
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </Link>
             <span className="text-gray-300">|</span>
@@ -231,14 +230,14 @@ export default function Home() {
           </div>
           <div className="grid sm:grid-cols-2 gap-6 max-w-3xl mx-auto">
             <Link
-              to="/ai-discover"
+              to="/assistant"
               className="bg-white rounded-xl border border-gray-200 p-6 hover:shadow-md transition-shadow group"
             >
               <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center mb-4">
                 <Sparkles className="w-5 h-5 text-blue-600" aria-hidden="true" />
               </div>
               <h3 className="font-semibold text-gray-900 mb-1 group-hover:text-blue-600 transition-colors">
-                AI Discovery
+                Booking assistant
               </h3>
               <p className="text-gray-500 text-sm mb-3">
                 Type "automatic SUV in Delhi under ₹2000/day" — AI extracts filters and searches real inventory.
@@ -361,7 +360,7 @@ export default function Home() {
             </p>
             <div className="flex gap-4 text-sm">
               <Link to="/vehicles" className="hover:text-white transition-colors">Browse</Link>
-              <Link to="/ai-discover" className="hover:text-white transition-colors">AI Discover</Link>
+              <Link to="/assistant" className="hover:text-white transition-colors">Booking assistant</Link>
               <Link to="/trip-planner" className="hover:text-white transition-colors">Trip Planner</Link>
             </div>
           </div>

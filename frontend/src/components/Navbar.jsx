@@ -6,7 +6,7 @@ import { Car, Bell, ChevronDown, LayoutDashboard, User, LogOut, Menu, X } from "
 
 const NAV_LINKS = [
   { label: "Browse Vehicles", href: "/vehicles" },
-  { label: "AI Discovery", href: "/ai-discover" },
+  { label: "Booking assistant", href: "/assistant" },
   { label: "Trip Planner", href: "/trip-planner" },
 ];
 
@@ -43,8 +43,8 @@ export default function Navbar() {
 
   useEffect(() => {
     if (!isAuthenticated) return;
-    api.get("/api/notifications?limit=1").then(({ data }) => {
-      setUnreadCount(data.unreadCount ?? 0);
+    api.get("/api/notifications/unread-count").then(({ data }) => {
+      setUnreadCount(data.count ?? 0);
     }).catch(() => {});
   }, [isAuthenticated]);
 

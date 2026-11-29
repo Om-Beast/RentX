@@ -60,13 +60,10 @@ export default function MyVehicles() {
   const [togglingId, setTogglingId] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
 
-  useEffect(() => {
-    fetchVehicles();
-  }, []);
 
-  const fetchVehicles = async () => {
+  useEffect(() => {
+    async function fetchVehicles() {
     try {
-      setError("");
       const res = await api.get("/api/vehicles/my-vehicles");
       setVehicles(res.data.vehicles || []);
     } catch (err) {
@@ -74,7 +71,9 @@ export default function MyVehicles() {
     } finally {
       setLoading(false);
     }
-  };
+    }
+    fetchVehicles();
+  }, []);
 
   const handleDelete = async (id) => {
     setConfirmDelete(null);

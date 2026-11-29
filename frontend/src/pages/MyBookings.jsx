@@ -130,10 +130,11 @@ function BookingCard({ booking, onCancel }) {
 
           <div className="mt-3 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-xs text-slate-500">Total Paid</p>
+              <p className="text-xs text-slate-500">Booking total</p>
               <p className="font-bold text-white text-base">₹{(booking.totalAmount || booking.pricing?.totalAmount || 0).toLocaleString("en-IN")}</p>
             </div>
             <div className="flex gap-2 flex-wrap">
+              {["pending_payment","payment_pending"].includes(booking.bookingStatus) && <Link className="px-3 py-1.5 rounded-lg border border-indigo-400 text-xs text-indigo-200" to={"/checkout/"+booking._id}>Continue to payment</Link>}
               {booking.bookingStatus === "completed" && (
                 <Link
                   to={`/vehicles/${v?._id}`}
@@ -168,26 +169,18 @@ export default function MyBookings() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("all");
-  const [cancelling, setCancelling] = useState(null);
+
 
   useEffect(() => {
-    fetchBookings();
+    const c = new AbortController();
+    api.get("/api/bookings/my-bookings", {signal:c.signal}).then(r => setBookings(r.data.bookings || []))
+      .catch(e => {if (!c.signal.aborted) setError(e.message);})
+      .finally(() => {if (!c.signal.aborted) setLoading(false);});
+    return () => c.abort();
   }, []);
 
-  const fetchBookings = async () => {
-    try {
-      setError("");
-      const res = await api.get("/api/bookings/my-bookings");
-      setBookings(res.data.bookings || []);
-    } catch (err) {
-      setError(err.response?.data?.error?.message || "Failed to load bookings.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleCancel = async (bookingId) => {
-    setCancelling(bookingId);
+
     try {
       await api.patch(`/api/bookings/${bookingId}/cancel`);
       setBookings(prev =>
@@ -195,8 +188,6 @@ export default function MyBookings() {
       );
     } catch (err) {
       setError(err.response?.data?.error?.message || "Failed to cancel booking.");
-    } finally {
-      setCancelling(null);
     }
   };
 

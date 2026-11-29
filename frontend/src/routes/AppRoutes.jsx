@@ -4,6 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import Home from "../pages/Home";
 import VehicleListing from "../pages/VehicleListing";
 import VehicleDetails from "../pages/VehicleDetails";
+import BookingAssistant from "../pages/BookingAssistant";
 import Checkout from "../pages/Checkout";
 import BookingSuccess from "../pages/BookingSuccess";
 import MyBookings from "../pages/MyBookings";
@@ -52,7 +53,7 @@ export default function AppRoutes() {
       {/* Support both /vehicles/:id and /vehicle/:id */}
       <Route path="/vehicles/:id" element={<VehicleDetails />} />
       <Route path="/vehicle/:id" element={<VehicleDetails />} />
-      <Route path="/booking-success/:id" element={<BookingSuccess />} />
+      <Route path="/booking-success/:id" element={<ProtectedRoute><BookingSuccess /></ProtectedRoute>} />
       <Route path="/ai-discover" element={<AiDiscover />} />
       <Route path="/trip-planner" element={<TripPlanner />} />
 
@@ -61,6 +62,8 @@ export default function AppRoutes() {
       <Route path="/register" element={<GuestRoute><Register /></GuestRoute>} />
 
       {/* ── Customer routes ── */}
+      <Route path="/assistant" element={<ProtectedRoute allowedRoles={["CUSTOMER"]}><BookingAssistant /></ProtectedRoute>} />
+      <Route path="/checkout/:id" element={<ProtectedRoute><Checkout /></ProtectedRoute>} />
       <Route path="/checkout" element={<ProtectedRoute><Checkout /></ProtectedRoute>} />
       <Route path="/my-bookings" element={<ProtectedRoute><MyBookings /></ProtectedRoute>} />
 

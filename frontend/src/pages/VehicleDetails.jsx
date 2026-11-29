@@ -81,7 +81,7 @@ export default function VehicleDetails() {
         <div className="absolute -top-32 -left-32 w-96 h-96 bg-red-600/10 rounded-full blur-[120px]" />
         <div className="relative bg-white/5 backdrop-blur-xl rounded-2xl px-8 py-6 shadow-2xl border border-white/10">
           <h2 className="text-xl sm:text-2xl font-bold text-red-400 text-center">
-            Vehicle Not Found
+            {fetchError || "Vehicle not found"}
           </h2>
         </div>
       </div>
