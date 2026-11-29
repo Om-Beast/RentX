@@ -10,7 +10,7 @@ import {
 
 export const createBooking = async (req, res, next) => {
   try {
-    const booking = await createBookingService(req.body, req.user._id);
+    const booking = await createBookingService(req.body, req.user._id, req.get("x-idempotency-key"));
     res.status(201).json({ success: true, booking });
   } catch (error) {
     next(error);

@@ -1,3 +1,4 @@
+import { change, reserve } from "../../compiled/reservations.js";
 import express from "express";
 import {
   createBooking,
@@ -41,4 +42,12 @@ router.patch("/:id/confirm", protect, authorize("FLEET_OWNER", "ADMIN"), confirm
 // Owner rejects
 router.patch("/:id/reject", protect, authorize("FLEET_OWNER", "ADMIN"), rejectBooking);
 
+router.post("/maintenance", protect, authorize("FLEET_OWNER","ADMIN"), async(req,res)=>{
+  const booking=await reserve(req.body,{id:req.user._id,role:req.user.role},req.get("x-idempotency-key"),true);
+  res.status(201).json({success:true,booking});
+});
+for(const action of ["pickup","return"])router.patch("/:"+ "id/"+action,protect,authorize("FLEET_OWNER","ADMIN"),async(req,res)=>{
+  const booking=await change(req.params.id,{id:req.user._id,role:req.user.role},action);
+  res.json({success:true,booking});
+});
 export default router;

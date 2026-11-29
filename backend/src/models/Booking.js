@@ -1,41 +1,3 @@
-/**
- * Booking model.
- *
- * Represents a vehicle reservation in the RentX system.
- *
- * Booking Lifecycle (state machine):
- *
- *   PENDING_PAYMENT  → Payment not yet made
- *        ↓              (Razorpay order created, waiting for payment)
- *   PAYMENT_PENDING  → Payment initiated, awaiting confirmation
- *        ↓
- *   PENDING_APPROVAL → Payment confirmed, awaiting fleet owner approval
- *        ↓              Owner can: APPROVE → CONFIRMED or REJECT → REJECTED
- *   CONFIRMED        → Approved and ready for pickup
- *        ↓
- *   ACTIVE           → Vehicle picked up, rental in progress
- *        ↓
- *   COMPLETED        → Vehicle returned, rental finished
- *
- * Alternative transitions:
- *   Any cancellable state → CANCELLED  (customer/owner/admin action)
- *   PENDING_PAYMENT       → EXPIRED    (background job cleans up stale holds)
- *   CONFIRMED/ACTIVE      → REFUND_PENDING → REFUNDED
- *
- * Concurrency Safety:
- * Booking creation uses a MongoDB transaction that atomically:
- *   1. Checks for overlapping active bookings
- *   2. Creates the new booking
- * This prevents the TOCTOU race condition where two simultaneous requests
- * for the same vehicle and dates could both pass the overlap check.
- *
- * Critical Indexes:
- * - { vehicle, startDate, endDate }: Used by the overlap query on every booking creation
- * - { vehicle, bookingStatus }: Used to filter conflicting bookings efficiently
- * - { user, bookingStatus }: Customer dashboard queries
- * - { bookingStatus, createdAt }: Background job queries (find expired holds)
- */
-
 import mongoose from "mongoose";
 
 export const BOOKING_STATUSES = Object.freeze({
@@ -43,6 +5,7 @@ export const BOOKING_STATUSES = Object.freeze({
   PAYMENT_PENDING:  "payment_pending",
   PENDING_APPROVAL: "pending_owner_approval",
   CONFIRMED:        "confirmed",
+  MAINTENANCE: "maintenance",
   ACTIVE:           "active",
   COMPLETED:        "completed",
   CANCELLED:        "cancelled",
@@ -124,6 +87,8 @@ const bookingSchema = new mongoose.Schema(
      * These are stored at booking creation time so price changes don't
      * retroactively affect existing bookings.
      */
+    requestKey: String,
+    quote: { type: mongoose.Schema.Types.Mixed, immutable: true },
     baseAmount: {
       type: Number,
       required: true,
@@ -182,7 +147,6 @@ const bookingSchema = new mongoose.Schema(
     expiresAt: {
       type: Date,
       default: () => new Date(Date.now() + 30 * 60 * 1000), // 30 min from now
-      index: { expireAfterSeconds: 0 }, // TTL index — MongoDB auto-deletes? No, we manage manually for audit trail
     },
 
     /**
