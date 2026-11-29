@@ -30,7 +30,7 @@ beforeAll(async () => {
   // Register all 3 roles
   await Promise.all([
     request(app).post("/api/auth/register").send({
-      name: "Admin User", email: "admin@admintest.com", password: "password123", role: "ADMIN",
+      name: "Admin User", email: "admin@admintest.com", password: "password123", role: "CUSTOMER",
     }),
     request(app).post("/api/auth/register").send({
       name: "Customer User", email: "customer@admintest.com", password: "password123", role: "CUSTOMER",
@@ -40,6 +40,7 @@ beforeAll(async () => {
     }),
   ]);
 
+  await User.updateOne({email:"admin@admintest.com"},{$set:{role:"ADMIN"}});
   const [adminLogin, custLogin, ownerLogin] = await Promise.all([
     request(app).post("/api/auth/login").send({ email: "admin@admintest.com", password: "password123" }),
     request(app).post("/api/auth/login").send({ email: "customer@admintest.com", password: "password123" }),

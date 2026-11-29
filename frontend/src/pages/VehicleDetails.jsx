@@ -3,20 +3,24 @@ import {
   useParams,
   Link,
   useNavigate,
+  useSearchParams,
 } from "react-router-dom";
 import { api } from "../context/AuthContext";
 import { Car } from "lucide-react";
 
+const selectDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value ?? "") ? value : "";
+
 export default function VehicleDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [query] = useSearchParams();
 
   const [vehicle, setVehicle] = useState(null);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState("");
 
-  const [pickupDate, setPickupDate] = useState("");
-  const [returnDate, setReturnDate] = useState("");
+  const [pickupDate, setPickupDate] = useState(() => selectDate(query.get("pickup")));
+  const [returnDate, setReturnDate] = useState(() => selectDate(query.get("return")));
   const [imgError, setImgError] = useState(false);
 
   useEffect(() => {
@@ -81,7 +85,7 @@ export default function VehicleDetails() {
         <div className="absolute -top-32 -left-32 w-96 h-96 bg-red-600/10 rounded-full blur-[120px]" />
         <div className="relative bg-white/5 backdrop-blur-xl rounded-2xl px-8 py-6 shadow-2xl border border-white/10">
           <h2 className="text-xl sm:text-2xl font-bold text-red-400 text-center">
-            Vehicle Not Found
+            {fetchError || "Vehicle not found"}
           </h2>
         </div>
       </div>
@@ -318,10 +322,11 @@ export default function VehicleDetails() {
 
                 <div className="grid md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs sm:text-sm font-medium text-slate-400 mb-1.5">
+                    <label htmlFor="rental-pickup" className="block text-xs sm:text-sm font-medium text-slate-400 mb-1.5">
                       Pickup Date
                     </label>
                     <input
+                      id="rental-pickup"
                       type="date"
                       min={minDate}
                       value={pickupDate}
@@ -333,10 +338,11 @@ export default function VehicleDetails() {
                   </div>
 
                   <div>
-                    <label className="block text-xs sm:text-sm font-medium text-slate-400 mb-1.5">
+                    <label htmlFor="rental-return" className="block text-xs sm:text-sm font-medium text-slate-400 mb-1.5">
                       Return Date
                     </label>
                     <input
+                      id="rental-return"
                       type="date"
                       min={pickupDate || minDate}
                       value={returnDate}

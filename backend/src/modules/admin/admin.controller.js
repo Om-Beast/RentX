@@ -1,3 +1,4 @@
+import {invalidate} from "../../compiled/redis.js";
 /**
  * admin.controller.js — Admin-only operations.
  *
@@ -189,6 +190,7 @@ export const moderateVehicle = async (req, res, next) => {
       reason: reason || "No reason provided",
     });
 
+    await invalidate();
     res.json({ success: true, vehicle });
   } catch (error) {
     next(error);

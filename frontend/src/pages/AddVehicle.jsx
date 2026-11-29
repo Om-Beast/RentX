@@ -1,7 +1,7 @@
-import { useState, useContext } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../context/AuthContext";
-import { Plus, X, Car, MapPin, Fuel, Settings, Users, DollarSign, FileText, Tag } from "lucide-react";
+import { Plus, X, Car, MapPin, Settings, DollarSign, FileText, Tag } from "lucide-react";
 
 const VEHICLE_TYPES = ["car", "bike", "scooter", "suv", "sedan", "hatchback", "luxury", "ev", "other"];
 const FUEL_TYPES = ["petrol", "diesel", "electric", "hybrid", "cng"];

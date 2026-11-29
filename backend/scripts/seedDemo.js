@@ -2,7 +2,7 @@
  * seedDemo.js — SAFE idempotent demo data seeder for RentX.
  *
  * SAFETY: Uses upsert operations ONLY. NEVER runs deleteMany.
- * Safe to run against production. Idempotent — repeated runs are no-ops.
+ * Intended for a local demo database. Idempotent — repeated runs are no-ops.
  * Demo records are identified by their email (users) or demoKey (vehicles).
  *
  * Run: npm run seed:demo
@@ -14,10 +14,11 @@
  */
 
 import "dotenv/config";
+import {localDemoUri} from "./demo-target.js";
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 
-const MONGO_URI = process.env.MONGO_URI;
+const MONGO_URI = localDemoUri(process.env.MONGO_URI);
 if (!MONGO_URI) {
   console.error("❌ MONGO_URI not set in .env");
   process.exit(1);

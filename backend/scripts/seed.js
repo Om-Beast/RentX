@@ -15,6 +15,7 @@
  */
 
 import "dotenv/config";
+import {localDemoUri} from "./demo-target.js";
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 
@@ -67,7 +68,7 @@ const vehicleSchema = new mongoose.Schema(
 const User = mongoose.models.User || mongoose.model("User", userSchema);
 const Vehicle = mongoose.models.Vehicle || mongoose.model("Vehicle", vehicleSchema);
 
-const MONGO_URI = process.env.MONGO_URI;
+const MONGO_URI = localDemoUri(process.env.MONGO_URI);
 if (!MONGO_URI) {
   console.error("❌ MONGO_URI not set in .env");
   process.exit(1);

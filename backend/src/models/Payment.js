@@ -32,7 +32,6 @@ const paymentSchema = new mongoose.Schema(
 
     razorpayPaymentId: {
       type: String,
-      default: null,
       unique: true,
       sparse: true,
     },
@@ -46,6 +45,8 @@ const paymentSchema = new mongoose.Schema(
     status: {
       type: String,
       enum: [
+        "creating",
+        "review",
         "created",
         "paid",
         "failed",

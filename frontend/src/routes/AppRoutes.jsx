@@ -4,10 +4,13 @@ import { useAuth } from "../context/AuthContext";
 import Home from "../pages/Home";
 import VehicleListing from "../pages/VehicleListing";
 import VehicleDetails from "../pages/VehicleDetails";
+import BookingAssistant from "../pages/BookingAssistant";
+import EngineeringLab from "../pages/EngineeringLab";
 import Checkout from "../pages/Checkout";
 import BookingSuccess from "../pages/BookingSuccess";
 import MyBookings from "../pages/MyBookings";
 import FleetDashboard from "../pages/FleetDashboard";
+import FleetSchedule from "../pages/FleetSchedule";
 import AddVehicle from "../pages/AddVehicle";
 import Login from "../pages/Login";
 import Register from "../pages/Register";
@@ -49,10 +52,11 @@ export default function AppRoutes() {
       {/* ── Public ── */}
       <Route path="/" element={<Home />} />
       <Route path="/vehicles" element={<VehicleListing />} />
+      <Route path="/engineering" element={<EngineeringLab />} />
       {/* Support both /vehicles/:id and /vehicle/:id */}
       <Route path="/vehicles/:id" element={<VehicleDetails />} />
       <Route path="/vehicle/:id" element={<VehicleDetails />} />
-      <Route path="/booking-success/:id" element={<BookingSuccess />} />
+      <Route path="/booking-success/:id" element={<ProtectedRoute><BookingSuccess /></ProtectedRoute>} />
       <Route path="/ai-discover" element={<AiDiscover />} />
       <Route path="/trip-planner" element={<TripPlanner />} />
 
@@ -61,6 +65,8 @@ export default function AppRoutes() {
       <Route path="/register" element={<GuestRoute><Register /></GuestRoute>} />
 
       {/* ── Customer routes ── */}
+      <Route path="/assistant" element={<ProtectedRoute allowedRoles={["CUSTOMER"]}><BookingAssistant /></ProtectedRoute>} />
+      <Route path="/checkout/:id" element={<ProtectedRoute><Checkout /></ProtectedRoute>} />
       <Route path="/checkout" element={<ProtectedRoute><Checkout /></ProtectedRoute>} />
       <Route path="/my-bookings" element={<ProtectedRoute><MyBookings /></ProtectedRoute>} />
 
@@ -70,6 +76,7 @@ export default function AppRoutes() {
       <Route path="/my-vehicles" element={<ProtectedRoute allowedRoles={["FLEET_OWNER", "ADMIN"]}><MyVehicles /></ProtectedRoute>} />
       <Route path="/edit-vehicle/:id" element={<ProtectedRoute allowedRoles={["FLEET_OWNER", "ADMIN"]}><EditVehicle /></ProtectedRoute>} />
       <Route path="/owner-bookings" element={<ProtectedRoute allowedRoles={["FLEET_OWNER", "ADMIN"]}><FleetBookingRequests /></ProtectedRoute>} />
+      <Route path="/fleet-schedule" element={<ProtectedRoute allowedRoles={["FLEET_OWNER"]}><FleetSchedule /></ProtectedRoute>} />
 
       {/* ── Admin routes ── */}
       <Route path="/admin" element={<ProtectedRoute allowedRoles={["ADMIN"]}><AdminDashboard /></ProtectedRoute>} />

@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import AnalyticsDashboard from "../components/AnalyticsDashboard";
 import { Link } from "react-router-dom";
-import { api } from "../context/AuthContext";
+import { api, useAuth } from "../context/AuthContext";
 import { Car, CalendarCheck, DollarSign, Clock } from "lucide-react";
 
 export default function FleetDashboard() {
- 
+  const {user} = useAuth();
+
   const [stats, setStats] = useState({
     totalVehicles: 0,
     totalBookings: 0,
@@ -49,11 +50,13 @@ export default function FleetDashboard() {
 
       <div className="relative p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
 
+        {loadError && <p className="text-red-300" role="alert">{loadError}</p>}
         {/* Header */}
         <div className="mb-8 sm:mb-10">
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-white tracking-tight">
             Fleet Dashboard
           </h1>
+          {user?.role === "FLEET_OWNER" && <Link to="/fleet-schedule" className="inline-block mt-4 px-4 py-2 rounded-lg bg-indigo-700 text-white">Plan vehicle assignments</Link>}
           <p className="mt-2 text-slate-400 text-sm sm:text-base">
             Owner analytics overview — manage your fleet, track bookings and grow revenue.
           </p>
@@ -70,22 +73,6 @@ export default function FleetDashboard() {
                 <p className="relative mt-2 text-sm sm:text-base lg:text-lg opacity-90">
                   Manage your fleet, track bookings and grow revenue.
                 </p>
-                <div className="mt-6 flex flex-wrap gap-3">
-
-              <span className="rounded-full border border-white/10 bg-white/10 px-4 py-2 text-xs font-medium text-white">
-                🚗 Enterprise Fleet
-              </span>
-
-              <span className="rounded-full border border-cyan-500/20 bg-cyan-500/10 px-4 py-2 text-xs font-medium text-cyan-300">
-                🤖 AI Protected
-              </span>
-
-              <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-4 py-2 text-xs font-medium text-emerald-300">
-                💳 Razorpay Verified
-              </span>
-
-              </div>
-
                 <div className="relative flex gap-3 sm:gap-4 mt-6 flex-wrap">
 
                   <Link

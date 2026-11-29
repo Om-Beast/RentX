@@ -1,3 +1,5 @@
+> Historical development notes. See [current release status](PROJECT_STATUS.md) for verified behavior of the implementation branch.
+
 # RENTX PROJECT MEMORY
 
 ## Repository

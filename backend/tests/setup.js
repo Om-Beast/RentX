@@ -16,6 +16,7 @@ let replSet;
 
 export default async function globalSetup() {
   replSet = await MongoMemoryReplSet.create({
+    instanceOpts: [{args:["--nounixsocket"]}],
     replSet: { count: 1 }, // Single-node replica set — supports transactions
   });
 

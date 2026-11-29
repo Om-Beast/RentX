@@ -23,6 +23,48 @@ import logger from "../utils/logger.js";
 const errorHandler = (err, req, res, _next) => {
   const requestId = req.requestId || "unknown";
 
+  if (err.type === "entity.parse.failed" || err.type === "entity.too.large") {
+    const large = err.type === "entity.too.large";
+    return res
+      .status(large ? 413 : 400)
+      .json({
+        success: false,
+        error: {
+          code: large ? "BODY_TOO_LARGE" : "INVALID_JSON",
+          message: large ? "Request body too large" : "Invalid JSON",
+          requestId,
+        },
+      });
+  }
+  if (
+    [
+      "MongoServerSelectionError",
+      "MongoOperationTimeoutError",
+      "MongoNetworkTimeoutError",
+      "MongoWaitQueueTimeoutError",
+    ].includes(err.name)
+  ) {
+    return res
+      .status(503)
+      .json({
+        success: false,
+        error: {
+          code: "DATABASE_UNAVAILABLE",
+          message: "Database busy or unavailable",
+          requestId,
+        },
+      });
+  }
+  if (err.type === "encoding.unsupported") {
+    return res.status(415).json({
+      success: false,
+      error: {
+        code: "UNSUPPORTED_ENCODING",
+        message: "Unsupported content encoding",
+        requestId,
+      },
+    });
+  }
   // Operational errors — thrown intentionally from services
   if (err instanceof AppError) {
     logger.warn("ErrorHandler", "OPERATIONAL_ERROR", {
@@ -120,7 +162,7 @@ const errorHandler = (err, req, res, _next) => {
       method: req.method,
       name: err.name,
     },
-    err
+    err,
   );
 
   // Never expose internals in production

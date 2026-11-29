@@ -45,17 +45,10 @@ export default function FleetBookingRequests() {
   const [actionError, setActionError] = useState("");
   const [actioning, setActioning] = useState(null);
 
-  const fetchBookings = async () => {
-    try {
-      setError("");
-      const { data } = await api.get("/api/bookings/owner-bookings");
-      setBookings(data.bookings || []);
-    } catch (err) {
-      setError(err.response?.data?.error?.message || "Failed to load bookings.");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const fetchBookings = () => api.get("/api/bookings/owner-bookings")
+    .then(({data}) => {setBookings(data.bookings || []);setError("");})
+    .catch(e => setError(e.message))
+    .finally(() => setLoading(false));
 
   useEffect(() => {
     fetchBookings();

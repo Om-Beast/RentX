@@ -81,7 +81,7 @@ export default function VehicleListing() {
       setPagination(data.pagination || { total: 0, page: 1, totalPages: 1 });
       // Sync URL
       setSearchParams(new URLSearchParams(query), { replace: true });
-    } catch (err) {
+    } catch {
       setError("Failed to load vehicles. Please try again.");
     } finally {
       setLoading(false);
@@ -101,7 +101,7 @@ export default function VehicleListing() {
   const clearFilters = () =>
     setFilters({ type: "all", city: "", minPrice: "", maxPrice: "", transmission: "all", fuelType: "all", search: "", sortBy: "rating", page: 1 });
 
-  const Sidebar = () => (
+  const sidebar = (
     <div className="space-y-5 text-sm">
       {/* Type */}
       <div>
@@ -248,7 +248,7 @@ export default function VehicleListing() {
           {/* Sidebar — desktop */}
           <aside className="hidden lg:block w-52 flex-shrink-0">
             <div className="sticky top-24 bg-slate-900 border border-slate-800 rounded-2xl p-4">
-              <Sidebar />
+              {sidebar}
             </div>
           </aside>
 
@@ -259,7 +259,7 @@ export default function VehicleListing() {
               <div className="relative w-72 max-w-full bg-slate-900 border-r border-slate-800 p-6 overflow-y-auto z-50">
                 <button onClick={() => setSidebarOpen(false)} className="absolute top-4 right-4 text-slate-400 hover:text-white">✕</button>
                 <h3 className="text-white font-semibold mb-4">Filters</h3>
-                <Sidebar />
+                {sidebar}
               </div>
             </div>
           )}

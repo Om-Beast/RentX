@@ -14,9 +14,41 @@
 import Vehicle from "../../models/Vehicle.js";
 import { createVehicle, getAllVehicles } from "./vehicle.repository.js";
 import { ValidationError } from "../../utils/errors.js";
-import logger from "../../utils/logger.js";
+export const LISTING_FIELDS = [
+  "name",
+  "brand",
+  "model",
+  "year",
+  "type",
+  "description",
+  "pricePerDay",
+  "securityDeposit",
+  "fuelType",
+  "transmission",
+  "seats",
+  "features",
+  "location",
+  "city",
+  "latitude",
+  "longitude",
+  "images",
+  "isAvailable",
+  "listingStatus",
+  "rules",
+];
 
-const REQUIRED_FIELDS = ["name", "brand", "model", "year", "type", "description", "pricePerDay", "seats", "location", "city"];
+const REQUIRED_FIELDS = [
+  "name",
+  "brand",
+  "model",
+  "year",
+  "type",
+  "description",
+  "pricePerDay",
+  "seats",
+  "location",
+  "city",
+];
 
 export const addVehicleService = async (vehicleData, ownerId) => {
   for (const field of REQUIRED_FIELDS) {
@@ -24,7 +56,13 @@ export const addVehicleService = async (vehicleData, ownerId) => {
       throw new ValidationError(`Field '${field}' is required`);
     }
   }
-  return createVehicle({ ...vehicleData, owner: ownerId });
+  const listing = Object.fromEntries(
+    LISTING_FIELDS.filter((k) => vehicleData[k] !== undefined).map((k) => [
+      k,
+      vehicleData[k],
+    ]),
+  );
+  return createVehicle({ ...listing, owner: ownerId });
 };
 
 /**
@@ -51,10 +89,15 @@ export const getAllVehiclesService = async (queryParams = {}) => {
     limit = 12,
   } = queryParams;
 
+  for (const value of Object.values(queryParams)) {
+    if (typeof value !== "string" || value.length > 100)
+      throw new ValidationError("Invalid catalog filter");
+  }
+  const literal = (value) => RegExp.escape(value);
   const filter = { listingStatus: "active" };
 
   if (type && type !== "all") filter.type = type.toLowerCase();
-  if (city) filter.city = { $regex: city, $options: "i" };
+  if (city) filter.city = { $regex: literal(city), $options: "i" };
   if (transmission) filter.transmission = transmission.toLowerCase();
   if (fuelType) filter.fuelType = fuelType.toLowerCase();
   if (seats) filter.seats = { $gte: parseInt(seats, 10) };
@@ -66,14 +109,20 @@ export const getAllVehiclesService = async (queryParams = {}) => {
   }
   if (search) {
     filter.$or = [
-      { name: { $regex: search, $options: "i" } },
-      { brand: { $regex: search, $options: "i" } },
-      { model: { $regex: search, $options: "i" } },
+      { name: { $regex: literal(search), $options: "i" } },
+      { brand: { $regex: literal(search), $options: "i" } },
+      { model: { $regex: literal(search), $options: "i" } },
     ];
   }
 
   const safePage = Math.max(1, parseInt(page, 10));
   const safeLimit = Math.min(50, Math.max(1, parseInt(limit, 10)));
+  if (
+    !Number.isSafeInteger(safePage) ||
+    !Number.isSafeInteger(safeLimit) ||
+    safePage > 10000
+  )
+    throw new ValidationError("Invalid page");
   const skip = (safePage - 1) * safeLimit;
 
   const sortOrder = order === "asc" ? 1 : -1;
@@ -87,13 +136,16 @@ export const getAllVehiclesService = async (queryParams = {}) => {
 
   const [vehicles, total] = await Promise.all([
     Vehicle.find(filter)
-      .select("name brand model type year pricePerDay fuelType transmission seats images city rating reviewCount isAvailable owner")
+      .select(
+        "name brand model type year pricePerDay fuelType transmission seats images city rating reviewCount isAvailable owner",
+      )
       .populate("owner", "name trustScore")
       .sort(sort)
+      .maxTimeMS(2000)
       .skip(skip)
       .limit(safeLimit)
       .lean(),
-    Vehicle.countDocuments(filter),
+    Vehicle.countDocuments(filter).maxTimeMS(2000),
   ]);
 
   return {

@@ -73,7 +73,7 @@ const markAllNotificationsReadController = asyncHandler(async (req, res) => {
 
 const markNotificationReadController = asyncHandler(async (req, res) => {
   const userId         = req.user._id;
-  const notificationId = req.params.notificationId;
+  const notificationId = req.params.id;
 
   const notification = await NotificationService.markNotificationRead(
     userId,
