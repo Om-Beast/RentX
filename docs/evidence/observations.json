@@ -1,0 +1,307 @@
+{
+  "timestamp": "2026-11-29T20:08:37.279Z",
+  "environment": {
+    "commit": "278bdc60ece449afa964518861cd763dc5fd93d9",
+    "tree": "f4962f14beb8ff726edf03d73c906d03e15aadf0",
+    "dirty": false,
+    "node": "v24.22.3",
+    "kernel": "6.18.57",
+    "cpus": 9,
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "hostMemoryMiB": 9967,
+    "apiProcesses": 2,
+    "replicaMembers": 1,
+    "mongo": "7.0.24",
+    "redis": "7.2.7"
+  },
+  "workerCrash": {
+    "dispatcherKilledAfterEnqueue": true,
+    "consumerKilledAfterCommit": true,
+    "queueCompletionObserved": true,
+    "firstEventNotifications": 1,
+    "redisQueueResetRecovered": true,
+    "consumerAttemptsBeforeDeadLetter": 5,
+    "unauthorizedReplayStatus": 403,
+    "adminReplayGeneration": 1,
+    "durableEvents": 3,
+    "notifications": 3,
+    "traceContinuedInWorker": true
+  },
+  "contention": {
+    "requests": 100,
+    "statuses": {
+      "201": 1,
+      "409": 99
+    },
+    "instances": {
+      "api1": 50,
+      "api2": 50
+    },
+    "seconds": 1.6123,
+    "rps": 62.02,
+    "p50Ms": 1287.418,
+    "p95Ms": 1582.436,
+    "p99Ms": 1603.446,
+    "unexpectedErrors": 0,
+    "unexpectedErrorRate": 0,
+    "blockingRows": 1,
+    "processCpuSeconds": 7.98,
+    "rssStartKiB": 423788,
+    "rssEndKiB": 526136,
+    "resourceScope": "two APIs, mongod, Redis, Nginx master"
+  },
+  "payments": {
+    "simultaneousDuplicates": 12,
+    "logicalCaptures": 1,
+    "receiptRows": 1,
+    "wrongAmount": "review",
+    "lateFailure": "paid",
+    "lateCaptureReservation": "expired",
+    "fixtureRefunds": 1,
+    "immutablePrice": true
+  },
+  "assistant": {
+    "provider": "deterministic fixtures",
+    "networkProviderCalls": 0,
+    "fallbackSearch": true,
+    "invalidToolRejected": true,
+    "deniedApprovalCases": 5,
+    "unauthorizedBookings": 0,
+    "concurrentApprovals": 2,
+    "approvedBookings": 1,
+    "changedPriceRejected": true,
+    "expiredProposalRejected": true
+  },
+  "limits": {
+    "requests": 12,
+    "allowed": 10,
+    "rejected": 2,
+    "instances": [
+      "api1",
+      "api2"
+    ],
+    "rows": 1
+  },
+  "races": {
+    "transientWrite": true,
+    "uncertainCommit": true,
+    "adjacentInterval": true,
+    "maintenanceRace": [
+      201,
+      409
+    ]
+  },
+  "redisOutage": {
+    "requests": 20,
+    "statuses": {
+      "201": 1,
+      "409": 19
+    },
+    "instances": {
+      "api1": 10,
+      "api2": 10
+    },
+    "seconds": 0.1145,
+    "rps": 174.64,
+    "p50Ms": 84.49,
+    "p95Ms": 110.719,
+    "p99Ms": 112.265,
+    "unexpectedErrors": 0,
+    "unexpectedErrorRate": 0,
+    "holds": 1,
+    "conflicts": 19,
+    "blockingRows": 1,
+    "authStatus": 503
+  },
+  "queryPlan": {
+    "vehicles": 1208,
+    "before": {
+      "docs": 1208,
+      "keys": 1208,
+      "returned": 5,
+      "ms": 1,
+      "winningPlan": {
+        "stage": "SORT",
+        "sortPattern": {
+          "pricePerDay": 1,
+          "_id": 1
+        },
+        "memLimit": 104857600,
+        "limitAmount": 5,
+        "type": "simple",
+        "inputStage": {
+          "stage": "FETCH",
+          "filter": {
+            "$and": [
+              {
+                "city": {
+                  "$eq": "QueryCity"
+                }
+              },
+              {
+                "listingStatus": {
+                  "$eq": "active"
+                }
+              }
+            ]
+          },
+          "inputStage": {
+            "stage": "IXSCAN",
+            "keyPattern": {
+              "isAvailable": 1
+            },
+            "indexName": "isAvailable_1",
+            "isMultiKey": false,
+            "multiKeyPaths": {
+              "isAvailable": []
+            },
+            "isUnique": false,
+            "isSparse": false,
+            "isPartial": false,
+            "indexVersion": 2,
+            "direction": "forward",
+            "indexBounds": {
+              "isAvailable": [
+                "[true, true]"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "after": {
+      "docs": 5,
+      "keys": 5,
+      "returned": 5,
+      "ms": 1,
+      "winningPlan": {
+        "stage": "LIMIT",
+        "limitAmount": 5,
+        "inputStage": {
+          "stage": "FETCH",
+          "inputStage": {
+            "stage": "IXSCAN",
+            "keyPattern": {
+              "city": 1,
+              "listingStatus": 1,
+              "isAvailable": 1,
+              "pricePerDay": 1,
+              "_id": 1
+            },
+            "indexName": "agent_city_price",
+            "collation": {
+              "locale": "en",
+              "caseLevel": false,
+              "caseFirst": "off",
+              "strength": 2,
+              "numericOrdering": false,
+              "alternate": "non-ignorable",
+              "maxVariable": "punct",
+              "normalization": false,
+              "backwards": false,
+              "version": "57.1"
+            },
+            "isMultiKey": false,
+            "multiKeyPaths": {
+              "city": [],
+              "listingStatus": [],
+              "isAvailable": [],
+              "pricePerDay": [],
+              "_id": []
+            },
+            "isUnique": false,
+            "isSparse": false,
+            "isPartial": false,
+            "indexVersion": 2,
+            "direction": "forward",
+            "indexBounds": {
+              "city": [
+                "[CollationKey(0x4951314b592d394f59010d), CollationKey(0x4951314b592d394f59010d)]"
+              ],
+              "listingStatus": [
+                "[CollationKey(0x292d4f395331010a), CollationKey(0x292d4f395331010a)]"
+              ],
+              "isAvailable": [
+                "[true, true]"
+              ],
+              "pricePerDay": [
+                "[MinKey, MaxKey]"
+              ],
+              "_id": [
+                "[MinKey, MaxKey]"
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "catalog": {
+    "uncached": {
+      "requests": 200,
+      "statuses": {
+        "200": 200
+      },
+      "instances": {
+        "api2": 100,
+        "api1": 100
+      },
+      "seconds": 0.3588,
+      "rps": 557.47,
+      "p50Ms": 11.434,
+      "p95Ms": 14.715,
+      "p99Ms": 15.813,
+      "unexpectedErrors": 0,
+      "unexpectedErrorRate": 0,
+      "hits": 0,
+      "processCpuSeconds": 1.1,
+      "rssStartKiB": 532596,
+      "rssEndKiB": 536916
+    },
+    "cached": {
+      "requests": 200,
+      "statuses": {
+        "200": 200
+      },
+      "instances": {
+        "api1": 100,
+        "api2": 100
+      },
+      "seconds": 0.167,
+      "rps": 1197.32,
+      "p50Ms": 4.661,
+      "p95Ms": 6.855,
+      "p99Ms": 9.528,
+      "unexpectedErrors": 0,
+      "unexpectedErrorRate": 0,
+      "hits": 200,
+      "processCpuSeconds": 0.26,
+      "rssStartKiB": 453156,
+      "rssEndKiB": 455008
+    },
+    "invalidated": true,
+    "coldFill": {
+      "hit": 7,
+      "miss": 1
+    }
+  },
+  "browser": {
+    "browser": "141.0.7390.0",
+    "desktop": [
+      1280,
+      820
+    ],
+    "mobile": [
+      390,
+      844
+    ],
+    "overflow": false,
+    "holdsBeforeApproval": 0,
+    "holdsAfterApproval": 1,
+    "checkoutSurvivedReload": true,
+    "sandboxAdapterCheckout": true,
+    "receiptDownloaded": true,
+    "externalPaymentCalls": 0,
+    "uncaughtPageErrors": 0
+  }
+}
