@@ -1,3 +1,4 @@
+import {invalidate} from "../../compiled/redis.js";
 import Review from "../../models/Review.js";
 import Booking from "../../models/Booking.js";
 import Vehicle from "../../models/Vehicle.js";
@@ -79,6 +80,7 @@ async function updateVehicleRating(vehicleId) {
       reviewCount: result ? result.count : 0,
     },
   });
+  await invalidate();
 }
 
 export const getVehicleReviewsService = async (vehicleId, { page = 1, limit = 10 } = {}) => {

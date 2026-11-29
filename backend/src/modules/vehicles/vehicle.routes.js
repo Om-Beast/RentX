@@ -28,7 +28,7 @@ PUBLIC ROUTES
 router.get("/", getAllVehicles);
 
 // Get single vehicle by id
-router.get("/:id", getVehicleById);
+
 
 /*
 ==================================
@@ -43,6 +43,8 @@ router.get(
   authorize("FLEET_OWNER", "ADMIN"),
   getMyVehicles
 );
+
+router.get("/:id", getVehicleById);
 
 // Add vehicle (metadata only — no images at creation time)
 router.post(

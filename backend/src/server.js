@@ -8,18 +8,21 @@ import mongoose from "mongoose";
 import connectDB from "./config/db.js";
 import app from "./app.js";
 import logger from "./utils/logger.js";
-import { startJobs, stopJobs } from "./jobs/index.js";
+import { indexes } from "./compiled/indexes.js";
+import { redis, closeRedis } from "./compiled/redis.js";
 import { runDemoImageMigration } from "./jobs/migrateDemoImages.js";
 
 // 1. Connect to database (exits with code 1 on failure)
+if((process.env.JWT_SECRET?.length ?? 0)<32)throw Error("Set JWT_SECRET to at least 32 characters");
 await connectDB();
+await indexes();redis();
 
 // 2. Start HTTP server
 const PORT = process.env.PORT || 5000;
 const server = app.listen(PORT, () => {
   logger.info("Server", "SERVER_STARTED", { port: PORT, env: process.env.NODE_ENV || "development" });
   // 3. Start background jobs after server is ready
-  startJobs();
+
 
   // 4. One-time demo image migration — ONLY when explicitly requested.
   //    Set RUN_DEMO_IMAGE_MIGRATION=true in Render env vars, restart once.
@@ -40,7 +43,7 @@ const shutdown = async (signal) => {
   server.close(async () => {
     logger.info("Server", "HTTP_SERVER_CLOSED");
     try {
-      stopJobs();
+      closeRedis();
       await mongoose.connection.close();
       logger.info("Server", "MONGODB_DISCONNECTED");
     } catch (err) {

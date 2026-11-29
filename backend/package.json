@@ -9,8 +9,17 @@
     "seed": "node scripts/seed.js",
     "seed:demo": "node scripts/seedDemo.js",
     "migrate:demo-images": "node scripts/migrateDemoImages.js",
-    "test": "cross-env NODE_OPTIONS=--experimental-vm-modules npx jest --forceExit --detectOpenHandles",
-    "test:watch": "cross-env NODE_OPTIONS=--experimental-vm-modules npx jest --watch"
+    "test": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --runInBand",
+    "test:watch": "cross-env NODE_OPTIONS=--experimental-vm-modules npx jest --watch",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "prestart": "npm run build",
+    "predev": "npm run build",
+    "pretest": "npm run build",
+    "worker": "node src/worker.js",
+    "experiment": "node experiments/run.mjs",
+    "migrate:holds": "node scripts/migrate-holds.js",
+    "format:check": "prettier --check \"src/engine/*.ts\" \"experiments/*.mjs\""
   },
   "jest": {
     "testEnvironment": "node",
@@ -33,27 +42,33 @@
     "@google/generative-ai": "^0.24.1",
     "axios": "^1.17.0",
     "bcryptjs": "^3.0.3",
+    "bullmq": "5.77.0",
     "cloudinary": "^2.11.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "express-rate-limit": "^8.7.0",
+    "ioredis": "5.8.2",
     "jsonwebtoken": "^9.0.3",
+    "mongodb": "6.20.0",
     "mongoose": "^8.15.1",
     "multer": "^2.3.0",
-    "node-cron": "^4.6.0",
-    "razorpay": "^2.9.6",
-    "validator": "^13.15.35"
+    "validator": "^13.15.35",
+    "zod": "4.6.6"
   },
   "devDependencies": {
+    "@apidevtools/swagger-parser": "12.1.0",
     "@jest/globals": "^30.5.1",
-    "@shelf/jest-mongodb": "^6.0.2",
+    "@types/node": "24.10.1",
     "cross-env": "^10.1.0",
     "jest": "^30.5.1",
     "mongodb-memory-server": "^11.2.0",
     "nodemon": "^3.1.14",
-    "supertest": "^7.2.2"
+    "playwright-core": "1.56.1",
+    "prettier": "3.7.4",
+    "supertest": "^7.2.2",
+    "typescript": "5.9.3"
   },
   "overrides": {
     "braces": ">=3.0.3",

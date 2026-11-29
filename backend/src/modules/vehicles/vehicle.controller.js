@@ -1,3 +1,4 @@
+import {catalog,invalidate} from "../../compiled/redis.js";
 import Vehicle, { VEHICLE_TYPES, FUEL_TYPES, TRANSMISSION_TYPES } from "../../models/Vehicle.js";
 import { addVehicleService, getAllVehiclesService } from "./vehicle.service.js";
 import { AuthorizationError, NotFoundError, ValidationError } from "../../utils/errors.js";
@@ -19,6 +20,7 @@ const ALLOWED_UPDATE_FIELDS = [
 export const addVehicle = async (req, res, next) => {
   try {
     const vehicle = await addVehicleService(req.body, req.user._id);
+    await invalidate();
     logger.info("VehicleController", "VEHICLE_CREATED", {
       vehicleId: vehicle._id,
       ownerId: req.user._id,
@@ -31,7 +33,8 @@ export const addVehicle = async (req, res, next) => {
 
 export const getAllVehicles = async (req, res, next) => {
   try {
-    const result = await getAllVehiclesService(req.query);
+    const {value:result,cache} = await catalog(Object.keys(req.query).length === 0,()=>getAllVehiclesService(req.query));
+    res.set("X-Cache",cache);
     res.status(200).json({ success: true, ...result });
   } catch (error) {
     next(error);
@@ -40,9 +43,9 @@ export const getAllVehicles = async (req, res, next) => {
 
 export const getVehicleById = async (req, res, next) => {
   try {
-    const vehicle = await Vehicle.findById(req.params.id).populate(
+    const vehicle = await Vehicle.findOne({_id:req.params.id,listingStatus:"active"}).populate(
       "owner",
-      "name email trustScore createdAt"
+      "name trustScore createdAt"
     );
     if (!vehicle) throw new NotFoundError("Vehicle not found");
     res.status(200).json({ success: true, vehicle });
@@ -53,7 +56,7 @@ export const getVehicleById = async (req, res, next) => {
 
 export const getMyVehicles = async (req, res, next) => {
   try {
-    const vehicles = await Vehicle.find({ owner: req.user._id }).sort({ createdAt: -1 });
+    const vehicles = await Vehicle.find({ owner: req.user._id, listingStatus:{$ne:"deactivated"} }).sort({ createdAt: -1 });
     res.status(200).json({ success: true, count: vehicles.length, vehicles });
   } catch (error) {
     next(error);
@@ -68,7 +71,8 @@ export const deleteVehicle = async (req, res, next) => {
       throw new AuthorizationError("You can only delete your own vehicles");
     }
 
-    await Vehicle.findByIdAndDelete(req.params.id);
+    await Vehicle.updateOne({_id:vehicle._id},{$set:{listingStatus:"deactivated",isAvailable:false}});
+    await invalidate();
     logger.info("VehicleController", "VEHICLE_DELETED", {
       vehicleId: req.params.id,
       ownerId: req.user._id,
@@ -89,6 +93,7 @@ export const toggleVehicleAvailability = async (req, res, next) => {
 
     vehicle.isAvailable = !vehicle.isAvailable;
     await vehicle.save();
+    await invalidate();
     res.status(200).json({ success: true, isAvailable: vehicle.isAvailable });
   } catch (error) {
     next(error);
@@ -121,6 +126,7 @@ export const updateVehicle = async (req, res, next) => {
       { new: true, runValidators: true }
     );
 
+    await invalidate();
     logger.info("VehicleController", "VEHICLE_UPDATED", {
       vehicleId: req.params.id,
       updatedFields: Object.keys(updates),
@@ -189,6 +195,7 @@ export const uploadVehicleImages = async (req, res, next) => {
       { new: true }
     );
 
+    await invalidate();
     logger.info("VehicleController", "IMAGES_UPLOADED", {
       vehicleId: req.params.id,
       count: req.files.length,
@@ -237,6 +244,7 @@ export const deleteVehicleImage = async (req, res, next) => {
 
     await Vehicle.findByIdAndUpdate(req.params.id, { $set: { images: updatedImages } });
 
+    await invalidate();
     // Best-effort Cloudinary deletion (non-fatal)
     await deleteCloudinaryImage(publicId).catch((err) => {
       logger.error("VehicleController", "CLOUDINARY_DELETE_FAILED", {

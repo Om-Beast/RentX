@@ -1,34 +1,73 @@
+name: rentx
+x-backend: &backend
+  build: ./backend
+  restart: unless-stopped
+  depends_on:
+    mongo-init: { condition: service_completed_successfully }
+    redis: { condition: service_healthy }
+  environment: &env
+    MONGO_URI: mongodb://mongo:27017/rentx?replicaSet=rs0
+    REDIS_URL: redis://redis:6379/0
+    QUEUE_REDIS_URL: redis://redis:6379/1
+    JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the root .env}
+    RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+    RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+    RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+    GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+    TRACE_LOG: "true"
+    TRUST_PROXY_HOPS: "1"
+    NODE_ENV: production
+  healthcheck:
+    test: ["CMD","node","-e","fetch('http://127.0.0.1:5000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+    interval: 5s
+    timeout: 4s
+    retries: 20
 services:
-  backend:
-    build: ./backend
-    container_name: rentx-backend
-    env_file:
-      - ./backend/.env
-    ports:
-      - "5000:5000"
-    depends_on:
-      - mongo
-    restart: unless-stopped
-    environment:
-      NODE_ENV: production
-
+  mongo:
+    image: mongo:7.0.24
+    command: ["mongod","--replSet","rs0","--bind_ip_all","--nounixsocket"]
+    volumes: [mongo_data:/data/db]
+    healthcheck:
+      test: ["CMD","mongosh","--quiet","--eval","quit(db.adminCommand({ping:1}).ok?0:1)"]
+      interval: 3s
+      timeout: 4s
+      retries: 30
+  mongo-init:
+    image: mongo:7.0.24
+    depends_on: {mongo: {condition: service_healthy}}
+    entrypoint: ["mongosh","--host","mongo","--quiet","--eval"]
+    command:
+      - |
+        try { rs.status() } catch (e) { if(e.code!==94) throw e; rs.initiate({_id:"rs0",members:[{_id:0,host:"mongo:27017"}]}); }
+        for(let i=0;i<60;i++){if(db.hello().isWritablePrimary)quit(0);sleep(1000);}
+        quit(1);
+  redis:
+    image: redis:7.2-alpine
+    command: ["redis-server","--appendonly","yes","--maxmemory-policy","noeviction"]
+    volumes: [redis_data:/data]
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  api1:
+    <<: *backend
+    environment: {<<: *env, INSTANCE_ID: api1}
+  api2:
+    <<: *backend
+    environment: {<<: *env, INSTANCE_ID: api2}
+  worker:
+    <<: *backend
+    command: ["node","src/worker.js"]
+    environment: {<<: *env, INSTANCE_ID: worker}
+    healthcheck: {disable: true}
   frontend:
     build: ./frontend
-    container_name: rentx-frontend
-    ports:
-      - "80:80"
+    ports: ["127.0.0.1:8080:80"]
     depends_on:
-      - backend
-    restart: unless-stopped
-
-  mongo:
-    image: mongo:7
-    container_name: rentx-mongo
-    volumes:
-      - mongo_data:/data/db
-    ports:
-      - "27017:27017"
-    restart: unless-stopped
-
+      api1: {condition: service_healthy}
+      api2: {condition: service_healthy}
 volumes:
   mongo_data:
+  redis_data:
