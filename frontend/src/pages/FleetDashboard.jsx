@@ -6,7 +6,7 @@ import { Car, CalendarCheck, DollarSign, Clock } from "lucide-react";
 
 export default function FleetDashboard() {
   const {user} = useAuth();
- 
+
   const [stats, setStats] = useState({
     totalVehicles: 0,
     totalBookings: 0,

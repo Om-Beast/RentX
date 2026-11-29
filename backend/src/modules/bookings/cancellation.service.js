@@ -50,4 +50,3 @@ export function determineRefund(booking, cancellerRole) {
     policy: "NO_REFUND_UNDER_24H",
   };
 }
-
