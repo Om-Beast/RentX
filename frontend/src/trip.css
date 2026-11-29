@@ -83,6 +83,7 @@
   color: #5e695e;
 }
 .trip-shell input,
+.trip-shell select,
 .trip-shell textarea {
   box-sizing: border-box;
   width: 100%;
@@ -140,6 +141,16 @@
 }
 .trip-option strong {
   display: block;
+}
+.evidence-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 12px 24px;
+}
+.evidence-grid a {
+  color: #18533e;
+  font-weight: 650;
+  text-decoration: underline;
 }
 .trip-cost {
   margin: 16px 0;

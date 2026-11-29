@@ -25,6 +25,7 @@ export const loginLimiter = limiter("login", 5, 15 * minute, "sensitive"),
   bookingLimiter = limiter("booking", 10, 60 * minute, "booking"),
   paymentLimiter = limiter("payment", 10, 15 * minute, "sensitive"),
   aiLimiter = limiter("assistant", 20, 60 * minute, "sensitive"),
+  fleetPlanLimiter = limiter("fleet-plan", 30, 15 * minute, "sensitive"),
   generalLimiter = limiter(
     "public",
     Number(process.env.PUBLIC_RATE_MAX ?? 200),

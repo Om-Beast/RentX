@@ -122,6 +122,50 @@ export async function browserCheck(h, owner, output) {
       await rows("lab_orders").countDocuments({ id: order.orderId }),
       1,
     );
+    const decision = await h.http("/api/bookings/" + saved._id + "/confirm", {
+      actor: owner,
+      method: "PATCH",
+    });
+    assert.equal(decision.status, 200);
+    await page.getByText("Reservation · confirmed").waitFor();
+    await page.goto(h.base + "/engineering");
+    await page
+      .getByRole("heading", { name: "Reservation contention" })
+      .waitFor();
+
+    const ownerContext = await browser.newContext();
+    await ownerContext.addInitScript(
+      ({ token, id }) => {
+        localStorage.setItem("rentx_token", token);
+        localStorage.setItem(
+          "rentx_user",
+          JSON.stringify({ _id: id, name: "Demo owner", role: "FLEET_OWNER" }),
+        );
+      },
+      { token: owner.token, id: String(owner._id) },
+    );
+    const fleetPage = await ownerContext.newPage();
+    fleetPage.on("pageerror", (e) => errors.push(e.message));
+    await fleetPage.goto(h.base + "/fleet-schedule");
+    const planned = dates(250);
+    await fleetPage.getByLabel("City").fill("PlannerCity");
+    await fleetPage.getByLabel("Pickup date").fill(planned.pickupDate);
+    await fleetPage.getByLabel("Return date").fill(planned.returnDate);
+    await fleetPage
+      .getByRole("button", { name: "Preview assignments" })
+      .click();
+    await fleetPage
+      .getByRole("link", { name: "Open vehicle and dates" })
+      .click();
+    await fleetPage.getByLabel("Pickup Date").waitFor();
+    assert.equal(
+      await fleetPage.getByLabel("Pickup Date").inputValue(),
+      planned.pickupDate,
+    );
+    assert.equal(
+      await fleetPage.getByLabel("Return Date").inputValue(),
+      planned.returnDate,
+    );
     assert.deepEqual(errors, []);
     return {
       browser: await browser.version(),
@@ -133,6 +177,9 @@ export async function browserCheck(h, owner, output) {
       checkoutSurvivedReload: true,
       sandboxAdapterCheckout: true,
       receiptDownloaded: true,
+      ownerDecisionStreamed: true,
+      engineeringReportRendered: true,
+      fleetSuggestionOpenedWithDates: true,
       externalPaymentCalls: 0,
       uncaughtPageErrors: errors.length,
     };

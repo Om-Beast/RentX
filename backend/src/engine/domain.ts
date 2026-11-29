@@ -18,6 +18,7 @@ export interface Vehicle {
   owner: ObjectId;
   city: string;
   name: string;
+  type?: string;
   pricePerDay: number;
   securityDeposit?: number;
   seats: number;

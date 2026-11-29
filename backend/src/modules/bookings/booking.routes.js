@@ -1,5 +1,6 @@
 import { change, reserve } from "../../compiled/reservations.js";
 import express from "express";
+import { streamBooking } from "./booking.events.js";
 import {
   createBooking,
   getMyBookings,
@@ -37,6 +38,7 @@ router.get("/availability/:vehicleId", getBookedDates);
 
 // Check specific date range availability
 router.get("/check-availability", checkAvailability);
+router.get("/:id/events", protect, streamBooking);
 
 // Get single booking (customer/owner/admin — ownership checked in service)
 router.get("/:id", protect, getBookingById);

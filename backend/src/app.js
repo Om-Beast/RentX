@@ -28,6 +28,7 @@ import adminRoutes from "./modules/admin/admin.routes.js";
 
 import { assistantRoutes } from "./modules/ai/assistant.routes.js";
 import { operations } from "./modules/admin/operations.routes.js";
+import { fleetRoutes } from "./modules/fleet/fleet.routes.js";
 import { observe, metrics } from "./middlewares/observability.js";
 import { protect, authorize } from "./middlewares/auth.middleware.js";
 
@@ -78,6 +79,8 @@ export function createApp({ provider, planner } = {}) {
         "Authorization",
         "x-idempotency-key",
         "x-request-id",
+        "Last-Event-ID",
+        "traceparent",
       ],
       credentials: true,
     }),
@@ -159,6 +162,7 @@ export function createApp({ provider, planner } = {}) {
   app.use("/api/dashboard", dashboardRoutes);
   app.use("/api/payments", paymentRoutes(provider));
   app.use("/api/assistant", assistantRoutes(planner));
+  app.use("/api/fleet", fleetRoutes);
   app.use("/api/admin/operations", operations);
   app.get("/internal/metrics", protect, authorize("ADMIN"), metrics);
   app.get("/live", (_req, res) => res.json({ alive: true }));

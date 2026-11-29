@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { money } from "../utils/formatPrice";
+import { useAuth } from "../context/AuthContext";
 export function Quote({ quote }) {
   if (!quote) return null;
   return (
@@ -20,6 +21,7 @@ export function Quote({ quote }) {
   );
 }
 export function TripFrame({ title, intro, children }) {
+  const { user } = useAuth();
   return (
     <main className="trip-page">
       <div className="trip-shell">
@@ -27,7 +29,11 @@ export function TripFrame({ title, intro, children }) {
           <Link to="/">RentX</Link>
           <span>/</span>
           <Link to="/vehicles">Vehicles</Link>
-          <Link to="/my-bookings">My bookings</Link>
+          {user?.role === "FLEET_OWNER" ? (
+            <Link to="/dashboard">Fleet dashboard</Link>
+          ) : (
+            <Link to="/my-bookings">My bookings</Link>
+          )}
         </nav>
         <header>
           <h1>{title}</h1>

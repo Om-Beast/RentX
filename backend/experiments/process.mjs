@@ -1,5 +1,6 @@
 // Only the isolated experiment injects these providers. Production starts src/server.js.
 import mongoose from "mongoose";
+import { once } from "node:events";
 import { Worker } from "bullmq";
 import { createApp } from "../src/app.js";
 import { indexes } from "../src/compiled/indexes.js";
@@ -13,6 +14,7 @@ import {
 } from "../src/compiled/dispatch.js";
 import { rows, ObjectId } from "../src/compiled/store.js";
 import { reconcile } from "../src/compiled/reconcile.js";
+import { expire } from "../src/compiled/reservations.js";
 await mongoose.connect(process.env.MONGO_URI, {
   maxPoolSize: 40,
   waitQueueTimeoutMS: 3000,
@@ -92,6 +94,14 @@ switch (process.argv[2]) {
     await reconcile(() => adapter);
     await mongoose.disconnect();
     break;
+  case "expire": {
+    const start = once(process, "message");
+    process.send("ready");
+    await start;
+    await expire();
+    await mongoose.disconnect();
+    break;
+  }
   default:
     throw Error("Unknown experiment phase");
 }

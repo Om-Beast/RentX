@@ -361,6 +361,7 @@ export default function Home() {
             <div className="flex gap-4 text-sm">
               <Link to="/vehicles" className="hover:text-white transition-colors">Browse</Link>
               <Link to="/assistant" className="hover:text-white transition-colors">Booking assistant</Link>
+              <Link to="/engineering" className="hover:text-white transition-colors">Engineering evidence</Link>
               <Link to="/trip-planner" className="hover:text-white transition-colors">Trip Planner</Link>
             </div>
           </div>

@@ -16,6 +16,8 @@ import {
 import { blocks } from "../src/compiled/domain.js";
 import { bookings, vehicles } from "../src/compiled/reservations.js";
 import { indexes } from "../src/compiled/indexes.js";
+import { schedulingCheck } from "./scheduling.mjs";
+import { streamCheck } from "./streams.mjs";
 import { ObjectId } from "../src/compiled/store.js";
 const git = (...args) =>
   execFileSync("git", args, { cwd: root }).toString().trim();
@@ -256,6 +258,8 @@ try {
     invalidated: true,
     coldFill: cacheOutcomes,
   });
+  save("scheduling", await schedulingCheck(h, owner));
+  save("streams", await streamCheck(h, owner, users[8], users[9]));
   await mkdir(output, { recursive: true });
   if (process.env.BROWSER_BIN) {
     const { browserCheck } = await import("./browser.mjs");

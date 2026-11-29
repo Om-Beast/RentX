@@ -1,25 +1,50 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { api } from "../context/AuthContext";
+import { api, useAuth } from "../context/AuthContext";
+import { readBookingEvents } from "../api/bookingEvents";
 import { TripFrame, Quote } from "../components/TripReview";
 export default function BookingSuccess() {
+  const { token } = useAuth();
   const { id } = useParams(),
-    [b, setBooking] = useState(null),
+    [current, setBooking] = useState(null),
     [error, setError] = useState(""),
     [refresh, setRefresh] = useState(0);
+  const b = current?._id === id ? current : null;
   useEffect(() => {
     const c = new AbortController();
+    let update;
+    function merge(booking) {
+      if (
+        !update ||
+        Date.parse(booking.updatedAt) >= Date.parse(update.updatedAt)
+      )
+        return booking;
+      return {
+        ...booking,
+        bookingStatus: update.bookingStatus,
+        paymentStatus: update.paymentStatus,
+        updatedAt: update.updatedAt,
+      };
+    }
     api
       .get("/api/bookings/" + id, { signal: c.signal })
       .then((r) => {
-        setBooking(r.data.booking);
+        if (c.signal.aborted) return;
+        setBooking(merge(r.data.booking));
         setError("");
       })
       .catch((e) => {
         if (!c.signal.aborted) setError(e.message);
       });
+    if (token)
+      void readBookingEvents(id, token, c.signal, (data) => {
+        update = data;
+        setBooking((previous) =>
+          previous?._id === id ? merge(previous) : previous,
+        );
+      });
     return () => c.abort();
-  }, [id, refresh]);
+  }, [id, refresh, token]);
   async function receipt() {
     try {
       const r = await api.get("/api/payments/bookings/" + id + "/invoice", {

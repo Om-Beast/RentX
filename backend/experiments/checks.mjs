@@ -6,6 +6,7 @@ import { join } from "node:path";
 import mongoose from "mongoose";
 import { ObjectId, rows } from "../src/compiled/store.js";
 import { bookings, vehicles } from "../src/compiled/reservations.js";
+import { blocks } from "../src/compiled/domain.js";
 import { events } from "../src/compiled/events.js";
 import { payments, inbox } from "../src/compiled/payments.js";
 import { until, stop, milestone } from "./lab.mjs";
@@ -291,15 +292,21 @@ export async function paymentChecks(h, v, user, other, owner) {
     await post("bookings", user, { vehicleId: v._id, ...dates(50) }),
     201,
   ).booking;
-  expect(
-    await send("late-capture", {
+  const expiry = h.launch("expire");
+  const exit = once(expiry, "exit");
+  await milestone(expiry, "ready");
+  expiry.send("start");
+  const [lateCapture, expiryExit] = await Promise.all([
+    send("late-capture", {
       ...c,
       id: "pay_late",
       order_id: ord.orderId,
       amount: ord.amount,
     }),
-    200,
-  );
+    exit,
+  ]);
+  expect(lateCapture, 200);
+  assert.equal(expiryExit[0], 0);
   const old = await bookings().findOne({ _id: new ObjectId(late._id) });
   assert.equal(old.bookingStatus, "expired");
   assert.equal(old.paymentStatus, "refund_pending");
@@ -330,6 +337,7 @@ export async function paymentChecks(h, v, user, other, owner) {
     lateCaptureReservation: old.bookingStatus,
     fixtureRefunds: await rows("lab_refunds").countDocuments(),
     immutablePrice: true,
+    captureRacedExpiry: true,
   };
 }
 export async function assistantChecks(h, v, a, other, owner) {
@@ -479,10 +487,60 @@ export async function races(h, v, u, owner) {
     }),
     201,
   );
+  const range = dates(130);
+  const create = (actor, selection, key) =>
+    h.http("/api/bookings", {
+      actor,
+      method: "POST",
+      body: { vehicleId: v._id, ...selection },
+      headers: key ? { "x-idempotency-key": key } : {},
+    });
+  const overlap = {
+    pickupDate: range.pickupDate + "T12:00:00Z",
+    returnDate: dates(132).returnDate,
+  };
+  const original = expect(await create(u, range), 201).booking;
+  const synced = await h.user();
+  const partial = expect(await create(synced, overlap), 409);
+  assert.equal(partial.error.code, "BOOKING_DATE_CONFLICT");
+  const [cancel, contender] = await Promise.all([
+    h.http("/api/bookings/" + original._id + "/cancel", {
+      actor: u,
+      method: "PATCH",
+    }),
+    create(synced, range),
+  ]);
+  expect(cancel, 200);
+  assert.ok([201, 409].includes(contender.status));
+  if (contender.status === 409) expect(await create(synced, range), 201);
+  assert.equal(
+    await bookings().countDocuments({
+      vehicle: v._id,
+      startDate: new Date(range.pickupDate),
+      ...blocks(new Date()),
+    }),
+    1,
+  );
+
+  const restartRange = dates(135),
+    restartKey = "api-restart-fixture";
+  const stored = expect(
+    await create(synced, restartRange, restartKey),
+    201,
+  ).booking;
+  await h.apiPair(false);
+  const readback = expect(
+    await create(synced, restartRange, restartKey),
+    201,
+  ).booking;
+  assert.equal(readback._id, stored._id);
   return {
     transientWrite: true,
     uncertainCommit: true,
     adjacentInterval: true,
     maintenanceRace: [m.status, b.status],
+    partialOverlapRejected: true,
+    cancelRaceThenOneBlockingRow: true,
+    replaySurvivedApiRestart: true,
   };
 }
