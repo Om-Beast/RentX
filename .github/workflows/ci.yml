@@ -1,79 +1,72 @@
-﻿name: RentX CI
+name: RentX CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
-  backend:
-    name: Backend â€” Test & Audit
-    runs-on: ubuntu-latest
-
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      MONGOMS_VERSION: 7.0.24
+      MONGOMS_DISABLE_POSTINSTALL: "1"
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: "20"
-          cache: "npm"
-          cache-dependency-path: backend/package-lock.json
-
-      - name: Install backend dependencies
-        working-directory: backend
-        run: npm ci
-
-      - name: Run backend tests
-        working-directory: backend
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Install packages
+        run: |
+          npm --prefix backend ci
+          npm --prefix frontend ci
+      - name: Verify backend
+        run: |
+          npm --prefix backend run typecheck
+          npm --prefix backend run format:check
+          npm --prefix backend run contract:check
+          npm --prefix backend test
+      - name: Verify frontend
+        run: |
+          npm --prefix frontend run lint
+          npm --prefix frontend run build
+      - name: Audit runtime dependencies
+        run: |
+          npm --prefix backend audit --omit=dev --audit-level=high
+          npm --prefix frontend audit --omit=dev --audit-level=high
+      - name: Run the isolated two-instance experiment
         env:
-          NODE_ENV: test
-          PORT: 5001
-          # MONGO_URI is overridden by tests/setup.js (MongoMemoryReplSet)
-          # Setting a placeholder to satisfy any env checks before override
-          MONGO_URI: mongodb://localhost:27017/rentx_test_placeholder
-          JWT_SECRET: test_secret_key_for_ci_only_not_real_minimum_64_chars_rentx_portfolio_2025
-          RAZORPAY_KEY_ID: rzp_test_dummy
-          RAZORPAY_KEY_SECRET: dummy_razorpay_secret_32chars_ok_
-          RAZORPAY_WEBHOOK_SECRET: dummy_webhook_secret_32chars_ok__
-          GEMINI_API_KEY: dummy_gemini_key
-          FRONTEND_URL: http://localhost:5173
-        run: npm test
+          EVIDENCE_DIR: ${{ runner.temp }}/rentx-evidence
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y nginx redis-server
+          BROWSER_BIN="$(command -v google-chrome)" npm --prefix backend run experiment
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rentx-engineering-evidence
+          path: ${{ runner.temp }}/rentx-evidence
+          if-no-files-found: ignore
 
-      - name: Security audit
-        working-directory: backend
-        run: npm audit --audit-level=high
-
-  frontend:
-    name: Frontend â€” Build Check
-    runs-on: ubuntu-latest
-
+  compose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-          cache: "npm"
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Install frontend dependencies
-        working-directory: frontend
-        run: npm ci
-
-      - name: Build frontend
-        working-directory: frontend
-        env:
-          VITE_API_URL: https://rentx-1-ltjq.onrender.com
-          VITE_RAZORPAY_KEY_ID: rzp_test_dummy
-        run: npm run build
-      - name: Frontend security audit (production deps only)
-        working-directory: frontend
-        # tailwindcss/vite/fast-glob/micromatch/braces are devDependencies only.
-        # They are never deployed — Vercel serves only the compiled dist/ directory.
-        # braces advisory GHSA-vfj7-8cjw-p6xm is mitigated by overrides in package.json.
-        run: npm audit --audit-level=high --omit=dev
+      - uses: actions/checkout@v4
+      - name: Verify the replica set, worker and both APIs behind Nginx
+        run: bash scripts/compose-smoke.sh
+      - name: Collect Compose logs after failure
+        if: failure()
+        run: docker compose logs --tail=100
+      - name: Remove disposable Compose services and data
+        if: always()
+        run: docker compose down -v
