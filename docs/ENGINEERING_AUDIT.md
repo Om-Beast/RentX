@@ -23,7 +23,7 @@ The baseline was checked out separately and tested on the same MongoDB 7.0.24 bi
 
 | Check | Baseline | Verified implementation |
 | --- | ---: | ---: |
-| Jest tests passed | 103/103 | 108/108 |
+| Jest tests passed | 103/103 | 110/110 |
 | Frontend build | Pass | Pass |
 | Frontend ESLint errors | 20 | 0 |
 | Backend runtime audit | 6 advisories, including 4 high | 0 advisories |

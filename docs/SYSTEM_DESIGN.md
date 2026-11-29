@@ -88,6 +88,40 @@ Availability treats a hold as expired from its deadline even if the sweeper has 
 
 Redis serves shared counters and short-lived derived catalog reads. Booking commands use a MongoDB fallback counter during Redis loss. Authentication, AI and payment entrypoints return 503 when their central admission counters are unavailable. A cache invalidation can lag a database write for up to the cache TTL if Redis is unavailable. Choose the booking service for final availability and pricing.
 
+## Payment and event sequence
+
+```mermaid
+sequenceDiagram
+    participant C as Checkout
+    participant A as API
+    participant M as MongoDB
+    participant P as Razorpay
+    participant W as Worker
+    C->>A: Create order for a hold
+    A->>M: Commit priced intent
+    A->>P: Create order with receipt
+    alt Known order
+        P-->>A: Order reference
+        A->>M: Attach gateway order
+    else Response lost
+        W->>P: Look up stored receipt
+        W->>M: Recover unique order
+    end
+    P->>A: Send signed capture
+    A->>M: Persist inbox and apply transition
+    W->>M: Deliver durable event
+```
+
+A payment order is a provider object. A capture is a separate verified fact. When a capture arrives before RentX knows the order, it stays pending in the inbox. The worker retries processing. It polls known orders by provider ID and recovers uncertain orders by receipt. When money exists after the hold loses its dates, payment state becomes a refund obligation. One durable refund claim prevents repeat create-refund calls after an ambiguous response. [Razorpay webhook validation](https://razorpay.com/docs/webhooks/validate-test)
+
+The independent publisher turns a due MongoDB event into a BullMQ job. One healthy delivery attempts a transaction and completes. If a consumer loses its lease or process after that transaction, the next execution observes a completed event and can acknowledge without applying effects again. A crash before the transaction commits leaves durable work to retry. [Outbox implementation](../backend/src/engine/dispatch.ts)
+
+## Fleet planning and booking status streaming
+
+[Fleet planning](FLEET_SCHEDULING.md) builds advisory assignments over an owner's existing timelines. Its available intervals can change between reads. Customers act on an assignment by entering normal checkout, which serializes and revalidates the dates.
+
+The booking status page opens an authenticated Server-Sent Events stream. The API reuses the booking resource check, then reads the append-only timeline. The event cursor is its 1-based position. A client can reconnect to either API with the last received ID. Payloads contain the event name and the current state, with no customer record. Heartbeats run every four seconds. A connection expires after 55 seconds, and the browser then reconnects with a fresh authentication check. Each process permits 32 streams and two per account. Slow clients close on backpressure and can resume. The HTTP process cancels streams at shutdown. MongoDB polling keeps history durable and avoids an extra pub/sub dependency at this scale. It adds periodic reads per subscriber. [Stream code](../backend/src/modules/bookings/booking.events.js)
+
 ## Capacity and failure boundaries
 
 - The hottest vehicle is a serialization point. Additional API instances help independent vehicles. At high contention, repeated guard writes and database pool waits increase p95. One-size-fits-all throughput numbers hide that effect.

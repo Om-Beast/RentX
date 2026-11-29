@@ -92,5 +92,7 @@ Open [the code map](START_HERE.md) and [the experiment results](BENCHMARKS.md). 
 71. **How does the assistant avoid congestion when the provider fails?** It applies a timed request, concurrency limit and circuit breaker. The structured fallback still searches MongoDB inventory.
 72. **Why does an approval need both an actor and a fingerprint?** The actor owns the proposed operation. The fingerprint binds the precise quote and interval shown for this proposal.
 73. **How do concurrent approvals create one hold?** Approval and its resulting booking link commit in one transaction. A retried approval reads the recorded booking and returns it.
-74. **How would you design an authorized reconnecting booking stream?** Authorize the resource at subscription, assign durable event IDs, replay from the client's last event and cap connections. An ephemeral signal could wake the stream while MongoDB supplies durable history.
+74. **How does RentX resume a booking stream on another instance?** Each timeline position is a durable event ID. The API authorizes the booking, reads entries after the last ID and sends heartbeats. A new connection can use either process because both read the same MongoDB document.
 75. **Which results would you put on your resume?** Cite the measured invariant, actual workload and architecture. Describe the sandbox and fixture boundaries and state which operational assumptions still need production validation.
+
+76. **Why sort rental demands by priority and number of eligible vehicles?** It gives scarce requests a chance before flexible ones take their only option. It is a greedy choice with measured fixture results and no global optimality guarantee.

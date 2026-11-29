@@ -5,7 +5,7 @@
 - `/live` checks that Express can respond. `/health` also asks MongoDB whether a primary is writable. Redis recovery remains independent of this readiness check.
 - Inspect `X-RentX-Instance` and `traceparent` in responses. Set `TRACE_LOG=true` for JSON spans. Search for the same trace ID in the worker log. The stored outbox record carries the original span as parent.
 - Administrators can read `/internal/metrics` directly on each API. It reports per-process request counts and duration buckets, RSS, cache and assistant counters. Aggregate these per-instance series from a private monitoring network.
-- Check `docker compose ps` and `docker compose logs api1 api2 worker mongo redis`. Queue congestion appears as rising event age and repeated leased or dead rows. Payment review and dead letters have bounded admin endpoints described in the [contract](../backend/openapi.json).
+- Readiness includes the worker's private port 5001 and Nginx's upstream health. Check `docker compose ps` and `docker compose logs api1 api2 worker mongo redis`. Queue congestion appears as rising event age and repeated leased or dead rows. Payment review and dead letters have bounded admin endpoints described in the [contract](../backend/openapi.json).
 
 ## Stalled or failed delivery
 
