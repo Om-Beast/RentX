@@ -38,11 +38,12 @@ export function createApp({ provider, planner } = {}) {
   app.use(observe);
 
   // ─── Trust Proxy ──────────────────────────────────────────────────────────────
-  // Render.com sits behind a load balancer that adds X-Forwarded-For headers.
-  // Without trust proxy, express-rate-limit sees the proxy IP for every request
-  // and throws ERR_ERL_UNEXPECTED_X_FORWARDED_FOR. Setting "1" trusts only the
-  // first proxy hop (Render's load balancer), not arbitrary client-supplied headers.
-  app.set("trust proxy", process.env.TRUST_PROXY_HOPS === "1" ? 1 : false);
+  // Number of reverse-proxy hops in front of the app that append X-Forwarded-For.
+  // Compose/Nginx: 1. AWS (CloudFront -> ALB -> task): 2. Trusting exactly N hops
+  // makes req.ip the real client while ignoring client-supplied XFF entries,
+  // which keeps per-IP rate limits honest. Unset or 0 trusts nothing.
+  const proxyHops = Number.parseInt(process.env.TRUST_PROXY_HOPS ?? "0", 10);
+  app.set("trust proxy", Number.isInteger(proxyHops) && proxyHops > 0 ? proxyHops : false);
 
   // ─── CORS ─────────────────────────────────────────────────────────────────────
   // Function-based origin supports multiple origins without wildcards (required
