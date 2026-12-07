@@ -20,6 +20,12 @@ RentX is a vehicle-rental marketplace with concurrency-safe reservations, resili
 
 Use Node.js 24 for development and Docker Compose v2 for the full stack. Copy `.env.example` to `.env`, set `JWT_SECRET` to a generated random secret, then run `docker compose up --build --wait`. Open [RentX on localhost](http://127.0.0.1:8080) or view the [engineering evidence page](http://127.0.0.1:8080/engineering). [Setup, demo accounts and provider configuration](docs/DEPLOYMENT.md)
 
+## Deploy on AWS
+
+Terraform in [`infra/`](infra) runs the same two-API + worker topology on AWS: ECS Fargate behind an ALB, ElastiCache Redis, React on S3 + CloudFront, secrets in SSM, and GitHub Actions deploying through OIDC with automatic rollback. [Architecture, cost and step-by-step setup](docs/AWS_DEPLOYMENT.md)
+
+## Verify
+
 Run the isolated lab to reproduce the published claims. The test harness can run all core results with no provider credentials. [Commands](docs/TESTING.md) · [Status and limits](PROJECT_STATUS.md) · [Runbook](docs/OPERATIONS_RUNBOOK.md)
 
 ## Learn and demonstrate
